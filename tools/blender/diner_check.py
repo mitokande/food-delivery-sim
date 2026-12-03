@@ -1,0 +1,368 @@
+"""Validate a kit of the toy look (assets/models/diner.glb, kitchen.glb) against the kit contract
+(design/ferdis-toy-look.md) and the scene facts.
+
+    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen]
+
+The kit is named by --kit, else by the file's name.
+
+Exits non-zero, listing every problem, when a rule is broken.
+  GLB JSON: every model is a top-level node with its exact name, no transform, no children, one mesh; materials are
+    exactly `toy` and `toy_shadow`; the model primitive has POSITION, NORMAL, TEXCOORD_0 and COLOR_0, COLOR_0 is
+    RGBA (VEC4); Draco; floor and table models carry a `toy_shadow` card primitive, wall and ceiling ones none.
+  re-import (glTF axes in the messages: +Y up, front +Z):
+    * triangles within budget; material ids (floor(uv.x * 16)) in the table, one per face;
+    * every vertex colour of the model in the locked palette; occlusion (alpha) within 0.35..1 and not all ones;
+    * origin: on the floor at the footprint centre (the middle of what touches the floor), table_setting on the
+      table top, pendant_lamp hanging from y = 0, pictures with their back on the wall (z = 0), centred;
+    * sizes against the scene facts: table top 0.55 m and 0.92 m across, chair seat tops 0.27 m (and the back
+      behind the sitter, who faces +Z), the setting fitting between the two plates (|x| <= 0.07), the waiters'
+      station's counter at 0.7 m, plausible heights for the rest;
+    * the kitchen: the back row (fridges, counters) within its 1.26 m module and 0.63 m of the wall, the counters' cherry
+      top at 0.63 m, the fridges 1.575 m tall, the wall pieces' backs on the wall, the prep table 1.89 x 1.26 m, the
+      crates within 0.68 m, each station within 1.33 x 1.29 m (clear of its neighbours, 1.55 m apart, and of the pass),
+      its extras `top` and `post` given and the post's line clear of the model;
+    * card: flat at y = 0.012 above its surface, rgb white, alpha <= 0.5, 0 along its rim, covering the footprint.
+"""
+import bpy, os, sys, json, struct, math
+from collections import Counter
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+GLB = os.path.abspath(argv[argv.index('--glb') + 1] if '--glb' in argv else os.path.join(ROOT, 'assets', 'models', 'diner.glb'))
+KIT = argv[argv.index('--kit') + 1] if '--kit' in argv else os.path.splitext(os.path.basename(GLB))[0]
+
+# name: (mount, triangle budget)
+DINER = {
+    'table_round': ('floor', 700), 'chair_diner_1': ('floor', 900), 'chair_diner_2': ('floor', 900),
+    'chair_diner_3': ('floor', 900), 'chair_diner_4': ('floor', 900), 'table_setting': ('table', 400),
+    'plant_pot': ('floor', 600), 'plant_pot_flowers': ('floor', 600), 'pendant_lamp': ('ceiling', 400),
+    'picture_large': ('wall', 400), 'picture_medium': ('wall', 400), 'picture_small': ('wall', 400),
+    'waiter_station': ('floor', 1200),
+}
+KITCHEN = {
+    'fridge_1': ('floor', 600), 'fridge_2': ('floor', 700), 'fridge_3': ('floor', 1000), 'counter': ('floor', 600),
+    'counter_sink': ('floor', 800), 'counter_sink_splash': ('floor', 900), 'counter_rack': ('floor', 1000),
+    'counter_pot': ('floor', 900), 'counter_mixer': ('floor', 1100), 'counter_board': ('floor', 1000),
+    'wall_cabinet': ('wall', 400), 'shelf': ('wall', 500), 'shelf_deco': ('wall', 800), 'prep_table': ('floor', 600),
+    'prep_table_deco': ('floor', 1100), 'crate_tomatoes': ('floor', 550), 'crate_lettuce': ('floor', 550),
+    'crate_onions': ('floor', 600), 'crate_potatoes': ('floor', 550), 'station_burger': ('floor', 900),
+    'station_hotdog': ('floor', 1000), 'station_doner': ('floor', 1000), 'station_pizza': ('floor', 1100),
+    'station_noodle': ('floor', 1100), 'station_fish': ('floor', 900), 'station_sushi': ('floor', 900),
+    'station_icecream': ('floor', 1100),
+}
+MODELS = {'diner': DINER, 'kitchen': KITCHEN}[KIT]
+IDS = {0, 1, 2, 3, 5, 7, 9, 10}
+PALETTE = ['#e0524a', '#c8312f', '#8f1f24', '#fbf3e2', '#f3e6cf', '#d9c6a5', '#8fd3c3', '#5fb7a6', '#3d8a7c',
+           '#d18a52', '#b5693a', '#7d4526', '#e3e8ee', '#b9c0c8', '#7c8490', '#4a4856', '#2b2a33', '#fbf6ea',
+           '#a39c94', '#f0b93a', '#5d9f4a']
+PAL = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in PALETTE]
+AO_MIN, CARD_Y, CARD_MAX = 0.35, 0.012, 0.5
+problems = []
+def fail(msg):
+    problems.append(msg)
+
+# ---------------------------------------------------------------- GLB JSON
+d = open(GLB, 'rb').read()
+clen = struct.unpack('<I', d[12:16])[0]
+J = json.loads(d[20:20 + clen])
+scene = J['scenes'][J.get('scene', 0)]
+top = {J['nodes'][i]['name']: J['nodes'][i] for i in scene['nodes']}
+mats = [m.get('name') for m in J.get('materials', [])]
+print(f"CHK {os.path.relpath(GLB, ROOT)}  {len(d) / 1024:.1f} KB  nodes={len(top)}  materials={mats}  "
+      f"extensions={J.get('extensionsUsed')}")
+if sorted(mats) != ['toy', 'toy_shadow']:
+    fail(f'materials {mats} (want toy, toy_shadow)')
+for name in MODELS:
+    if name not in top:
+        fail(f'{name}: node missing')
+for name, n in top.items():
+    if name not in MODELS:
+        fail(f'{name}: unexpected node')
+        continue
+    if n.get('children'):
+        fail(f'{name}: has children')
+    if any(k in n for k in ('translation', 'rotation', 'scale', 'matrix')):
+        fail(f'{name}: has a node transform')
+    if 'mesh' not in n:
+        fail(f'{name}: no mesh')
+        continue
+    prims = J['meshes'][n['mesh']]['primitives']
+    by = {mats[p['material']] if 'material' in p else None: p for p in prims}
+    if 'toy' not in by:
+        fail(f'{name}: no `toy` primitive')
+        continue
+    attrs = by['toy']['attributes']
+    for a in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0'):
+        if a not in attrs:
+            fail(f'{name}: lacks {a}')
+    if 'COLOR_0' in attrs and J['accessors'][attrs['COLOR_0']]['type'] != 'VEC4':
+        fail(f"{name}: COLOR_0 is {J['accessors'][attrs['COLOR_0']]['type']}, not RGBA")
+    if 'KHR_draco_mesh_compression' not in by['toy'].get('extensions', {}):
+        fail(f'{name}: not draco')
+    want_card = MODELS[name][0] in ('floor', 'table')
+    if want_card and 'toy_shadow' not in by:
+        fail(f'{name}: contact-shadow card missing')
+    if not want_card and 'toy_shadow' in by:
+        fail(f'{name}: has a card but hangs on a {MODELS[name][0]}')
+    if 'toy_shadow' in by:
+        ca = by['toy_shadow']['attributes'].get('COLOR_0')
+        if ca is None or J['accessors'][ca]['type'] != 'VEC4':
+            fail(f'{name}: card COLOR_0 missing or not RGBA')
+    if len(prims) > 2:
+        fail(f'{name}: {len(prims)} primitives')
+
+# ---------------------------------------------------------------- the kitchen's facts (world.js: today's footprints)
+def hexrgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+def up_area(mp, P, col, colour, y0, tol=0.006):
+    """area of the model's up-facing faces of a palette colour lying at height y0."""
+    a = 0.0
+    for p in mp:
+        vs = [P[i] for i in p.vertices]
+        if any(abs(v[1] - y0) > tol for v in vs):
+            continue
+        if max(abs(round(v * 255) - q) for v, q in zip(col.data[p.loop_start].color_srgb[:3], colour)) > 3:
+            continue
+        n = [0.0, 0.0, 0.0]
+        for k in range(1, len(vs) - 1):
+            u = [vs[k][j] - vs[0][j] for j in range(3)]
+            w = [vs[k + 1][j] - vs[0][j] for j in range(3)]
+            cr = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+            n = [n[j] + cr[j] for j in range(3)]
+        if n[1] > 0:
+            a += 0.5 * math.sqrt(sum(x * x for x in n))
+    return a
+
+def kitchen_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes):
+    if name.startswith(('fridge', 'counter')):       # the back row: 1.26 m apart, its centres 0.63 m from the wall
+        if size[0] > 1.258:
+            fail(f'{name}: {size[0]:.3f} wide (the back row stands 1.26 m apart)')
+        if lo[2] < -0.63:
+            fail(f'{name}: reaches {-lo[2]:.3f} behind its centre (the wall is 0.63 m back)')
+        if hi[2] > 0.72:
+            fail(f'{name}: sticks {hi[2]:.3f} out into the room')
+    if name.startswith('counter'):
+        a = up_area(mp, P, col, hexrgb('#c8312f'), 0.63)
+        notes.append(f'cherry top {a:.2f} m2')
+        if a < 0.6:
+            fail(f'{name}: {a:.2f} m2 of cherry top at 0.63 m')
+    if name.startswith('fridge'):
+        mint = [P[i][1] for p in mp for i in p.vertices
+                if max(abs(round(v * 255) - q) for v, q in zip(col.data[p.loop_start].color_srgb[:3], hexrgb('#5fb7a6'))) <= 3]
+        notes.append(f'body {max(mint):.3f}')
+        if abs(max(mint) - 1.575) > 0.01:
+            fail(f'{name}: body {max(mint):.3f} tall (today: 1.575)')
+    if mount == 'wall':
+        key = 'board' if name.startswith('shelf') else 'bottom'
+        if key not in ex:
+            fail(f'{name}: no `{key}` extra (where the game hangs it)')
+        if size[2] > 0.5:
+            fail(f'{name}: stands {size[2]:.3f} out from the wall')
+    if name.startswith('prep_table'):
+        if abs(size[0] - 1.89) > 0.04 or abs(size[2] - 1.26) > 0.04:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f} (today: 1.89 x 1.26)')
+        a = up_area(mp, P, col, hexrgb('#b9c0c8'), 0.63)
+        notes.append(f'steel top {a:.2f} m2')
+        if a < 0.8:
+            fail(f'{name}: {a:.2f} m2 of steel top at 0.63 m')
+    if name.startswith('crate') and (size[0] > 0.68 or size[2] > 0.68 or hi[1] > 0.45):
+        fail(f'{name}: size {[round(v, 3) for v in size]} (today: 0.68 square, about 0.33 tall)')
+    if name.startswith('station'):
+        if max(-lo[0], hi[0]) > 0.665 or max(-lo[2], hi[2]) > 0.645:
+            fail(f'{name}: reaches x {lo[0]:.3f}..{hi[0]:.3f}, z {lo[2]:.3f}..{hi[2]:.3f} (neighbours 1.55 m apart, the pass 0.69 m in front)')
+        top, post = ex.get('top'), ex.get('post')
+        if top is None or post is None or len(post) != 3:
+            fail(f'{name}: extras `top` and `post` missing')
+            return
+        post = [float(v) for v in post]
+        notes.append(f'top {top:.3f} post {post}')
+        if not 0.6 <= top <= 0.9:
+            fail(f'{name}: food at {top:.3f} m')
+        if abs(post[0]) > 0.6 or abs(post[2]) > 0.62 or post[1] < 0.6:
+            fail(f'{name}: post foot {post} off the station')
+        # the post (0.025 m round, 1 m tall from its foot) and the picture on it (0.5 m square at 1.2 m) clear of the model
+        tree = BVHTree.FromPolygons([me.vertices[i].co.copy() for i in range(len(me.vertices))], [list(p.vertices) for p in mp])
+        for dx, dz in ((0, 0), (0.03, 0), (-0.03, 0), (0, 0.03), (0, -0.03)):
+            o = Vector((post[0] + dx, -(post[2] + dz), post[1] + 0.02))
+            hit = tree.ray_cast(o, Vector((0, 0, 1)), 1.0)
+            if hit[0] is not None:
+                fail(f'{name}: the dish post runs into the model {hit[3] + 0.02:.3f} m above its foot')
+                break
+
+# ---------------------------------------------------------------- re-import
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=GLB)
+objs = {o.name: o for o in bpy.data.objects if o.parent is None and o.type == 'MESH'}
+G = lambda v: (v.x, v.z, -v.y)        # Blender -> glTF axes
+print(f"{'name':18s} {'size x,y,z (m)':>20s} {'min y':>6s} {'tris':>5s} {'card':>5s}  {'ids':12s} {'alpha':>11s} "
+      f"{'card a':>6s}  notes")
+report = {}
+for name, (mount, budget) in MODELS.items():
+    o = objs.get(name)
+    if o is None:
+        fail(f'{name}: missing after import')
+        continue
+    me = o.data
+    slot = {i: (s.material.name if s.material else '') for i, s in enumerate(o.material_slots)}
+    is_card = lambda p: slot.get(p.material_index, '').startswith('toy_shadow')
+    me.calc_loop_triangles()
+    tri_m = sum(1 for t in me.loop_triangles if not is_card(me.polygons[t.polygon_index]))
+    tri_c = len(me.loop_triangles) - tri_m
+    uv = me.uv_layers[0].data if me.uv_layers else None
+    col = me.color_attributes[0] if len(me.color_attributes) else None
+    if col is None or uv is None:
+        fail(f'{name}: no colours or uvs after import')
+        continue
+    mp = [p for p in me.polygons if not is_card(p)]
+    cp = [p for p in me.polygons if is_card(p)]
+    vm = {i for p in mp for i in p.vertices}
+    vc = {i for p in cp for i in p.vertices}
+    P = {i: G(me.vertices[i].co) for i in vm | vc}
+    xs, ys, zs = ([P[i][k] for i in vm] for k in range(3))
+    lo, hi = (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+    size = [hi[k] - lo[k] for k in range(3)]
+    notes = []
+    # material ids, one per face
+    ids = Counter()
+    for p in mp:
+        us = {int(math.floor(uv[li].uv[0] * 16)) for li in p.loop_indices}
+        if len(us) > 1:
+            fail(f'{name}: a face mixes material ids {sorted(us)}')
+        ids.update(us)
+    if not set(ids) <= IDS:
+        fail(f'{name}: material ids {sorted(set(ids) - IDS)} outside the table')
+    if tri_m > budget:
+        fail(f'{name}: {tri_m} triangles > budget {budget}')
+    # palette + occlusion
+    off, alphas = Counter(), []
+    for p in mp:
+        for li in p.loop_indices:
+            c = col.data[li]
+            rgb = tuple(round(v * 255) for v in c.color_srgb[:3])
+            if min(max(abs(a - b) for a, b in zip(rgb, q)) for q in PAL) > 3:
+                off['#%02x%02x%02x' % rgb] += 1
+            alphas.append(c.color[3])
+    if off:
+        fail(f'{name}: colours outside the palette {dict(off.most_common(4))}')
+    amin, amax = min(alphas), max(alphas)
+    if amin < AO_MIN - 0.01 or amax > 1.001:
+        fail(f'{name}: occlusion alpha {amin:.3f}..{amax:.3f} outside {AO_MIN}..1')
+    if amin > 0.97:
+        fail(f'{name}: occlusion alpha all ones (nothing baked)')
+    share_dark = sum(1 for a in alphas if a < 0.8) / len(alphas)
+    # origin
+    ex = dict(o.items()) if hasattr(o, 'items') else {}
+    if mount == 'floor':
+        if abs(lo[1]) > 0.003:
+            fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the floor')
+        foot = [P[i] for i in vm if P[i][1] < 0.006]
+        if foot:
+            cx = (min(f[0] for f in foot) + max(f[0] for f in foot)) / 2
+            cz = (min(f[2] for f in foot) + max(f[2] for f in foot)) / 2
+            if math.hypot(cx, cz) > 0.02:
+                fail(f'{name}: footprint centre ({cx:.3f}, {cz:.3f}) is off the origin')
+        else:
+            fail(f'{name}: nothing touches the floor')
+    elif mount == 'table':
+        if abs(lo[1]) > 0.003:
+            fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the table top')
+        if abs((lo[0] + hi[0]) / 2) > 0.02 or abs((lo[2] + hi[2]) / 2) > 0.02:
+            fail(f'{name}: not centred on the table')
+    elif mount == 'ceiling':
+        if hi[1] > 0.002 or hi[1] < -0.01:
+            fail(f'{name}: top y = {hi[1]:.3f}, should hang from y = 0')
+        if abs((lo[0] + hi[0]) / 2) > 0.01 or abs((lo[2] + hi[2]) / 2) > 0.01:
+            fail(f'{name}: not centred under its hook')
+    elif mount == 'wall':
+        if abs(lo[2]) > 0.002:
+            fail(f'{name}: back at z = {lo[2]:.3f}, not on the wall (z = 0)')
+        if abs((lo[0] + hi[0]) / 2) > 0.01 or abs((lo[1] + hi[1]) / 2) > 0.01:
+            fail(f'{name}: origin not at the back centre')
+    # scene facts and plausible sizes
+    if name == 'table_round':
+        if abs(hi[1] - 0.55) > 0.005:
+            fail(f'{name}: top at {hi[1]:.3f} (scene: 0.55)')
+        if abs(size[0] - 0.92) > 0.02 or abs(size[2] - 0.92) > 0.02:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f} across (scene: 0.92)')
+    if name.startswith('chair_diner'):
+        seat = [P[i][1] for i in vm if abs(P[i][0]) < 0.2 and abs(P[i][2]) < 0.15]   # (the back stands behind z = -0.15)
+        st = max(seat) if seat else 0
+        notes.append(f'seat {st:.3f}')
+        if abs(st - 0.27) > 0.006:
+            fail(f'{name}: seat top {st:.3f} (scene: 0.27)')
+        top_z = max(P[i][2] for i in vm if P[i][1] > hi[1] - 0.05)
+        if top_z > -0.08:
+            fail(f'{name}: its back is not behind the sitter (the back top at z = {top_z:.3f}; the sitter faces +Z)')
+        if not 0.6 <= hi[1] <= 0.95 or size[0] > 0.6 or size[2] > 0.7:
+            fail(f'{name}: size {size}')
+    if name == 'table_setting':
+        if max(abs(lo[0]), abs(hi[0])) > 0.07:
+            fail(f'{name}: {max(abs(lo[0]), abs(hi[0])):.3f} out along x; the plates sit from |x| = 0.07')
+        if hi[1] > 0.22:
+            fail(f'{name}: {hi[1]:.3f} tall')
+    if name.startswith('plant') and (not 0.5 <= hi[1] <= 1.2 or max(size[0], size[2]) > 0.75):
+        fail(f'{name}: size {size}')
+    if name == 'pendant_lamp' and not 0.7 <= size[1] <= 1.3:
+        fail(f'{name}: {size[1]:.3f} long')
+    if name.startswith('picture') and (size[2] > 0.07 or not 0.3 <= size[0] <= 0.9):
+        fail(f'{name}: size {size}')
+    if name == 'waiter_station':
+        cherry = [P[i][1] for p in mp for i in p.vertices
+                  if max(abs(round(v * 255) - q) for v, q in zip(col.data[p.loop_start].color_srgb[:3], (0xc8, 0x31, 0x2f))) <= 3]
+        ct = max(cherry) if cherry else 0
+        notes.append(f'counter {ct:.3f}')
+        if abs(ct - 0.7) > 0.012:
+            fail(f'{name}: counter top at {ct:.3f} (scene: 0.7)')
+    if KIT == 'kitchen':
+        kitchen_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
+    # card
+    camax = None
+    if cp:
+        cy = [P[i][1] for i in vc]
+        if max(abs(y - CARD_Y) for y in cy) > 0.0015:
+            fail(f'{name}: card not flat at y = {CARD_Y} ({min(cy):.4f}..{max(cy):.4f})')
+        ca = []
+        for p in cp:
+            for li in p.loop_indices:
+                c = col.data[li]
+                if min(c.color[:3]) < 0.98:
+                    fail(f'{name}: card rgb not white')
+                    break
+                ca.append(c.color[3])
+        camax = max(ca)
+        if camax > CARD_MAX + 0.01:
+            fail(f'{name}: card alpha {camax:.3f} > {CARD_MAX}')
+        if camax < 0.15:
+            fail(f'{name}: card nearly empty (alpha <= {camax:.3f})')
+        # the rim: vertices on edges used by one card face
+        use = Counter()
+        for p in cp:
+            for e in p.edge_keys:
+                use[e] += 1
+        rim = {v for e, k in use.items() if k == 1 for v in e}
+        ra = {}
+        for p in cp:
+            for li, vi in zip(p.loop_indices, p.vertices):
+                if vi in rim:
+                    ra[vi] = max(ra.get(vi, 0), col.data[li].color[3])
+        if ra and max(ra.values()) > 0.012:
+            fail(f'{name}: card rim not faded out (alpha {max(ra.values()):.3f})')
+        foot = [P[i] for i in vm if P[i][1] < 0.006] or [P[i] for i in vm]
+        cxs, czs = [P[i][0] for i in vc], [P[i][2] for i in vc]
+        if (min(cxs) > min(f[0] for f in foot) or max(cxs) < max(f[0] for f in foot) or
+                min(czs) > min(f[2] for f in foot) or max(czs) < max(f[2] for f in foot)):
+            fail(f'{name}: card does not cover the footprint')
+    report[name] = dict(size=[round(v, 3) for v in size], min=[round(v, 3) for v in lo], max=[round(v, 3) for v in hi],
+                        tris=tri_m, card_tris=tri_c, ids=sorted(ids), alpha=[round(amin, 3), round(amax, 3)],
+                        dark_share=round(share_dark, 3), card_max=camax)
+    print(f"{name:18s} {size[0]:6.3f},{size[1]:6.3f},{size[2]:6.3f} {lo[1]:6.3f} {tri_m:5d} {tri_c:5d}  "
+          f"{','.join(map(str, sorted(ids))):12s} {amin:5.2f}..{amax:4.2f} {(camax if camax is not None else 0):6.3f}  "
+          f"{' '.join(notes)} (alpha<0.8 on {share_dark:.0%} of corners)")
+print('ALL OK' if not problems else 'PROBLEMS:\n  ' + '\n  '.join(problems))
+if '--json' in argv:
+    json.dump(report, open(argv[argv.index('--json') + 1], 'w'), indent=1)
+sys.exit(1 if problems else 0)
