@@ -10,11 +10,13 @@
 // garage door on their motors (the courier game's scooters); tables left dirty carry the plates until cleared; managers
 // stand in their rooms.
 import * as THREE from 'three';
-import { makeChar, loadKit, getNode } from '../assets.js';
+import { makeChar, loadKit, getNode, hasKit } from '../assets.js';
 import { createMarkers } from '../hub.js';
 import { makeBike } from '../ride/vehicle.js';
 import * as S from './sim.js';
 import * as P from './plan.js';
+import { TOY, toyMat, toyMaterial, toyify, toyShadow, toyBlob, toyRig, toyTick, toyLamps } from './toy.js';
+let buildToyWalls = null; // (toywalls.js: loaded only under ?look=toy, with the kits)
 
 const YAW = Math.PI / 4, ELEV = 0.76; // (looking from the front right, 44° down)
 const CH = 2.0; // character scale (Kenney mini characters, 0.8 tall → 1.6 m)
@@ -57,10 +59,13 @@ const FACADE = ['#c98c63', '#a76445', '#6e3b28']; // (brick: the outside of the 
 // ---------------------------------------------------------------- little builders
 const mats = new Map();
 function M(color, o = {}) {
+  if (TOY) return toyMat(color, o);
   const k = color + JSON.stringify(o);
   if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...o }));
   return mats.get(k);
 }
+// a material made on the spot (its own texture): the toy one under ?look=toy
+const SM = (o) => (TOY ? toyMaterial(o) : new THREE.MeshStandardMaterial(o));
 const geos = new Map();
 const boxGeo = (w, h, d) => { const k = `b${w},${h},${d}`; if (!geos.has(k)) geos.set(k, new THREE.BoxGeometry(w, h, d)); return geos.get(k); };
 const cylGeo = (a, b, h, s) => { const k = `c${a},${b},${h},${s}`; if (!geos.has(k)) geos.set(k, new THREE.CylinderGeometry(a, b, h, s)); return geos.get(k); };
@@ -96,6 +101,7 @@ function food(name, size) {
   const n = src.clone(true);
   n.position.set(0, 0, 0); n.rotation.set(0, 0, 0); n.scale.multiplyScalar(size / foodBox.get(name));
   n.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.keep = true; } });
+  if (TOY) toyify(n);
   const g = new THREE.Group(); g.add(n); return g;
 }
 // a piece of a furniture kit ('rbits', 'fbits': KayKit; 'furniture': Kenney), centred on its footprint, scaled (a
@@ -108,10 +114,27 @@ function piece(kit, name, s, ry = 0) {
   const n = src.clone(true);
   if (kit === 'furniture') { const [ox, oz] = pieceMid.get(kit + name); n.position.set(ox, 0, oz); }
   n.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  if (TOY) toyify(n);
   g.add(n);
   if (Array.isArray(s)) g.scale.set(s[0], s[1], s[2]); else g.scale.setScalar(s);
   g.rotation.y = ry;
   return g;
+}
+// (toy look) a piece of one of our own kits: 'diner', the dining hall's (assets/models/diner.glb, tools/blender/diner.py),
+// 'kitchen', the kitchen's (kitchen.glb, kitchen.py); if a kit didn't load, its room keeps today's furniture. Made at
+// the game's scale, its origin on the floor (nothing to scale or centre), in the kit's materials (toy.js). The body
+// casts and takes shadows; the baked contact card under it does neither and goes with the floor's other shadow cards
+// (drawn first of what is see-through, so glass in front doesn't hide it)
+const diner = (name) => own('diner', name);
+function own(kit, name) {
+  const src = getNode(kit, name);
+  if (!src) return new THREE.Group();
+  if (!src.userData.toy) {
+    toyify(src);
+    src.traverse((o) => { if (!o.isMesh) return; const card = o.material === toyShadow(); o.castShadow = o.receiveShadow = !card; if (card) o.renderOrder = -1; });
+    src.userData.toy = true;
+  }
+  return src.clone(true);
 }
 function plated(dish) {
   const g = new THREE.Group();
@@ -181,9 +204,47 @@ function floorMat(key, w, d) {
     floorCache.set(ck, { tex, ts });
   }
   const { tex, ts: t } = floorCache.get(ck);
+  const mk = key + '|' + w + '|' + d;
+  if (TOY && toyFloors.has(mk)) return toyFloors.get(mk); // (toy look: a room rebuilt gets its floor back, nothing new made)
   const tx = tex.clone(); tx.needsUpdate = true; tx.repeat.set(w / t, d / t);
-  return new THREE.MeshStandardMaterial({ map: tx, roughness: kind === 'marble' ? 0.45 : 0.8 });
+  const m = SM({ map: tx, roughness: kind === 'marble' ? 0.45 : 0.8 });
+  if (TOY) toyFloors.set(mk, m);
+  return m;
 }
+// (toy look) the baked floors (assets/toylook, built by tools/toylook): name → { tex, metres (the world size of one
+// repeat) }, as the manifest lists them. Loaded with the kits; a floor that didn't load keeps today's pattern.
+const SURF = {};
+async function loadSurfaces() {
+  try {
+    const man = await (await fetch('assets/toylook/surfaces.json')).json(), ld = new THREE.TextureLoader();
+    await Promise.all(Object.entries(man).map(async ([name, s]) => {
+      try {
+        const t = await ld.loadAsync('assets/toylook/' + s.file);
+        t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; // (three clamps it to the device's)
+        t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+        SURF[name] = { tex: t, metres: s.metres, gloss: s.gloss };
+      } catch (e) { console.warn('idle4 toy surface', name, e); }
+    }));
+  } catch (e) { console.warn('idle4 toy surfaces', e); }
+}
+// which floor each room has once built (a ruin keeps its dust)
+const TOY_FLOOR = { dining: 'checker', kitchen: 'tile', entrance: 'terrazzo', cashier: 'terrazzo', staff: 'planks', terrace: 'deck', office: 'carpet', bay: 'pavers' };
+// a baked floor on a plane over x0..x0 + w, z1 - d..z1 (the plane's own uv: u along +x, v along -z, as the bake's bevel
+// light assumes), its pattern starting at (ox, oz): a room's corner, so whole tiles fit; 0, 0 outside, so planes that
+// meet carry on each other's paving. Clones of the one texture: one upload per surface. Cached per plane (a room is
+// rebuilt at every level, the same floor comes back) → null if that surface didn't load
+const toyFloors = new Map();
+function toyFloorMat(name, x0, z1, w, d, ox = x0, oz = z1) {
+  const s = SURF[name];
+  if (!s) return null;
+  const k = [name, x0, z1, w, d, ox, oz].join();
+  if (!toyFloors.has(k)) {
+    const tx = s.tex.clone(); tx.repeat.set(w / s.metres[0], d / s.metres[1]); tx.offset.set((x0 - ox) / s.metres[0], (oz - z1) / s.metres[1]);
+    toyFloors.set(k, toyMaterial({ map: tx, gloss: s.gloss }));
+  }
+  return toyFloors.get(k);
+}
+const planeGeo = (w, d) => { const k = `p${w},${d}`; if (!geos.has(k)) geos.set(k, new THREE.PlaneGeometry(w, d)); return geos.get(k); };
 const wallCache = new Map();
 function wallMat(up, low, trim, height) {
   const k = [up, low, trim, height].join();
@@ -194,7 +255,7 @@ function wallMat(up, low, trim, height) {
       g.fillStyle = low; g.fillRect(0, Hh * (1 - f), W, Hh * f);
       g.fillStyle = trim; g.fillRect(0, Hh * (1 - f) - 5, W, 5);
     });
-    wallCache.set(k, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    wallCache.set(k, SM({ map: tex, roughness: 0.9 }));
   }
   return wallCache.get(k);
 }
@@ -230,7 +291,8 @@ function wallSegments() {
 // ---------------------------------------------------------------- the view
 export async function createWorld(game, markerEl) {
   const G = () => game.G;
-  await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), loadKit('cars')]);
+  await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), loadKit('cars'),
+    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; })]); // (toy look: our own dining-hall and kitchen kits, the baked floors, the walls)
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#9cc3d3');
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 300);
@@ -240,11 +302,13 @@ export async function createWorld(game, markerEl) {
   sun.position.set(30, 34, 30); sun.target.position.set(14, 0, 11);
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 100 });
   scene.add(sun, sun.target);
+  if (TOY) toyRig(scene, hemi, sun); // (the toy light: key from the upper left, a fill, soft shadows; toy.js)
   const markers = createMarkers(markerEl, camera);
   // night: the lamps' glow (additive: nothing at day), lit windows
   const lampMat = new THREE.MeshBasicMaterial({ color: '#ffe3a0', transparent: true, opacity: 0 });
   const poolMat = new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const roomGlowMat = new THREE.MeshBasicMaterial({ color: '#ffb35a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const streetLamps = []; // (toy look: where the street lamps stand, for the night's light on the ground)
   const outside = new THREE.Group(); scene.add(outside);
   const wallsG = new THREE.Group(); scene.add(wallsG);
   const roomsG = new THREE.Group(); scene.add(roomsG);
@@ -257,17 +321,18 @@ export async function createWorld(game, markerEl) {
   function buildOutside() {
     const plane = (w, d, mat, x, z, y = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; outside.add(m); return m; };
     plane(200, 200, M('#b9ad96'), 14, 12, -0.03);
-    plane(70, 4.0, floorMat('pavers:#d9d2c3', 70, 4), 14, P.BUILDING.z1 + 2.0, -0.005);
+    const paved = (name, w, d, x, z) => TOY && toyFloorMat(name, x - w / 2, z + d / 2, w, d, 0, 0); // (toy look: baked, lined up by world position)
+    plane(70, 4.0, paved('pavers', 70, 4, 14, P.BUILDING.z1 + 2.0) || floorMat('pavers:#d9d2c3', 70, 4), 14, P.BUILDING.z1 + 2.0, -0.005);
     box(70, 0.12, 0.25, M('#a39985'), 14, -0.03, P.BUILDING.z1 + 4.0, outside, false); // the curb
-    plane(70, 9, M('#5a5f68'), 14, P.BUILDING.z1 + 8.6, -0.02);
+    plane(70, 9, paved('asphalt', 70, 9, 14, P.BUILDING.z1 + 8.6) || M('#5a5f68'), 14, P.BUILDING.z1 + 8.6, -0.02);
     for (let x = -20; x < 50; x += 4) box(2.2, 0.01, 0.18, M('#e8e2d4'), x, -0.015, P.BUILDING.z1 + 8.6, outside, false);
-    plane(70, 4, floorMat('pavers:#d0c8b8', 70, 4), 14, P.BUILDING.z1 + 15.1, -0.005);
+    plane(70, 4, paved('pavers', 70, 4, 14, P.BUILDING.z1 + 15.1) || floorMat('pavers:#d0c8b8', 70, 4), 14, P.BUILDING.z1 + 15.1, -0.005);
     // the side alley on the right
-    plane(4, 30, floorMat('pavers:#c3baa8', 4, 30), P.BUILDING.x1 + 2, 9, -0.006);
+    plane(4, 30, paved('pavers', 4, 30, P.BUILDING.x1 + 2, 9) || floorMat('pavers:#c3baa8', 4, 30), P.BUILDING.x1 + 2, 9, -0.006);
     // neighbours behind and to the left (tall: they never stand between the camera and the rooms)
     const nb = (x, z, w, d, h, col) => {
-      box(w, h, d, M(col), x, 0, z, outside);
-      box(w + 0.3, 0.3, d + 0.3, M('#7d6f63'), x, h, z, outside);
+      box(w, h, d, M(col), x, 0, z, outside, !TOY);
+      box(w + 0.3, 0.3, d + 0.3, M('#7d6f63'), x, h, z, outside, !TOY); // (toy look: backdrop, no shadow over the rooms)
       const win = winMat;
       for (let fy = 1.4; fy < h - 1; fy += 2.6) for (let k = -w / 2 + 1.2; k < w / 2 - 0.8; k += 2.2) { if (z < 0) box(1.1, 1.2, 0.05, win, x + k, fy, z + d / 2 + 0.01, outside, false); }
       for (let fy = 1.4; fy < h - 1; fy += 2.6) for (let k = -d / 2 + 1.2; k < d / 2 - 0.8; k += 2.2) { if (x < 0) box(0.05, 1.2, 1.1, win, x + w / 2 + 0.01, fy, z + k, outside, false); }
@@ -275,7 +340,7 @@ export async function createWorld(game, markerEl) {
     nb(-4.6, -5, 9, 10, 9.5, '#d9b99a'); nb(5, -5.2, 10, 10.4, 8.0, '#c7a383'); nb(16, -5, 12, 10, 10.5, '#e2c8a8'); nb(27.5, -5.3, 11, 10.6, 7.5, '#bf9b7c'); nb(38, -5, 10, 10, 9, '#d6b796');
     nb(-5, 5, 9.6, 10, 7, '#cfae8e'); nb(-5, 16, 9.6, 12, 8.5, '#dcc0a2');
     // trees and lamps along the pavement, a low wall and a dumpster in the alley
-    const put = (kit, name, x, z, s, ry = 0) => { const src = getNode(kit, name); if (!src) return; const n = src.clone(true); n.position.set(x, 0, z); n.scale.multiplyScalar(s); n.rotation.y = ry; n.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); outside.add(n); };
+    const put = (kit, name, x, z, s, ry = 0) => { const src = getNode(kit, name); if (!src) return; const n = src.clone(true); n.position.set(x, 0, z); n.scale.multiplyScalar(s); n.rotation.y = ry; n.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); if (TOY) toyify(n); outside.add(n); };
     for (const x of [-6, 9, 24.5, 36]) put('suburban', 'tree-large', x, P.BUILDING.z1 + 3.4, 6.5);
     for (const x of [1.5, 17, 31]) {
       put('roads', 'light-square', x, P.BUILDING.z1 + 3.7, 6, Math.PI);
@@ -283,6 +348,7 @@ export async function createWorld(game, markerEl) {
       const b = new THREE.Box3().setFromObject(outside.children[outside.children.length - 1]);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), lampMat); bulb.position.set((b.min.x + b.max.x) / 2, b.max.y - 0.35, (b.min.z + b.max.z) / 2); outside.add(bulb);
       const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(bulb.position.x, 0.02, bulb.position.z); outside.add(pool);
+      if (TOY) { streetLamps.push({ x: bulb.position.x, z: bulb.position.z }); pool.visible = false; } // (toy look: the lamps light the ground themselves, toyLampList)
     }
     box(0.4, 0.6, 22, M('#b7a58c'), P.BUILDING.x1 + 4.2, 0, 11, outside);
     box(1.6, 1.2, 1.0, M('#3f6b4a', { roughness: 0.6 }), P.BUILDING.x1 + 2.2, 0, 1.4, outside);
@@ -297,6 +363,7 @@ export async function createWorld(game, markerEl) {
   }
   function buildWalls() {
     for (const o of [...wallsG.children]) o.removeFromParent();
+    if (TOY) return buildToyWalls({ g: wallsG, SEGS, WALL, H, FACADE, styleOf, lvNow, shopMat, winMat }); // (toywalls.js)
     const cap = M('#f4ecdc', { roughness: 0.7 }), passTop = M('#e6dccb', { roughness: 0.5 }), passBody = M('#a87d56');
     for (const s of SEGS) {
       const len = s.u1 - s.u0, mid = (s.u0 + s.u1) / 2;
@@ -363,7 +430,8 @@ export async function createWorld(game, markerEl) {
     const g = new THREE.Group(); roomsG.add(g);
     const lv = lvNow(room), st = styleOf(room, lv);
     const w = R.x1 - R.x0, d = R.z1 - R.z0;
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat(st.floor, w, d));
+    const fl = TOY ? new THREE.Mesh(planeGeo(w, d), (lv > 0 && toyFloorMat(TOY_FLOOR[room], R.x0, R.z1, w, d)) || floorMat(st.floor, w, d)) // (toy look: baked)
+      : new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat(st.floor, w, d));
     fl.rotation.x = -Math.PI / 2; fl.position.set((R.x0 + R.x1) / 2, 0.005, (R.z0 + R.z1) / 2); fl.receiveShadow = true; fl.userData.room = room;
     g.add(fl); floors.push(fl);
     box(w, 0.14, d, M('#6f6253'), (R.x0 + R.x1) / 2, -0.14, (R.z0 + R.z1) / 2, g, false);
@@ -403,8 +471,10 @@ export async function createWorld(game, markerEl) {
 
   // furniture pieces
   // a table for two: a small square one at first, round wooden ones, then the diner's round tables (a white cloth
-  // on them indoors from level 4, a candle)
+  // on them indoors from level 4, a candle). Toy look, the dining hall: the kit's round diner table at every level,
+  // ketchup, mustard and napkins in the middle of it (clear of the plates, 0.24 m either side)
   function table(lv, outdoor) {
+    if (TOY && !outdoor && hasKit('diner')) { const g = new THREE.Group(), set = diner('table_setting'); set.position.y = H.table; g.add(diner('table_round'), set); return g; }
     const g = new THREE.Group();
     if (lv <= 1) g.add(piece('fbits', 'table_small', [0.9, KK, 0.9]));
     else if (lv === 2 || (outdoor && lv === 3)) g.add(piece('rbits', 'table_round_B', [0.33, KK, 0.33]));
@@ -415,15 +485,18 @@ export async function createWorld(game, markerEl) {
     }
     if (outdoor) {
       cyl(0.025, 0.025, 2.3, M('#e8e2d4'), 0, 0, 0, g, 6);
-      const pm = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.4, 10, 1, true), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8,
+      const pm = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.4, 10, 1, true), SM({ side: THREE.DoubleSide, roughness: 0.8,
         map: canvasTex(128, 16, (gg, W) => { for (let k = 0; k < 10; k++) { gg.fillStyle = k % 2 ? '#fff3d6' : (lv >= 3 ? '#2f6f5b' : '#e2382b'); gg.fillRect(k * W / 10, 0, W / 10 + 1, 16); } }) }));
       pm.position.y = 2.45; pm.castShadow = true; g.add(pm);
+      if (TOY) { const b = toyBlob(0.62, 0.4); b.scale.x = 1.9; b.renderOrder = -1; g.add(b); } // (toy look: a contact shadow under the table and its chairs, which have none of their own)
     }
     return g;
   }
-  // a chair at a table, facing it (side: -1 left of the table, 1 right); better chairs with the comfort upgrades
+  // a chair at a table, facing it (side: -1 left of the table, 1 right); better chairs with the comfort upgrades (toy
+  // look, the dining hall: the kit's diner chairs, chair_diner_1..4, by the same steps)
   const CHAIRS = [['fbits', 'chair_A_wood'], ['rbits', 'chair_B'], ['rbits', 'chair_A'], ['fbits', 'chair_C']];
-  function chair(lv, side, comfy) {
+  function chair(lv, side, comfy, outdoor) {
+    if (TOY && !outdoor && hasKit('diner')) { const c = diner(`chair_diner_${1 + Math.min(3, Math.floor(comfy / 5))}`); c.rotation.y = -side * Math.PI / 2; return c; }
     const [kit, name] = CHAIRS[Math.min(3, Math.floor(comfy / 5))];
     return piece(kit, name, KK, -side * Math.PI / 2);
   }
@@ -469,6 +542,111 @@ export async function createWorld(game, markerEl) {
     }
   }
 
+  // (toy look) the dining hall's things from the kit, at today's levels: potted plants (by the front wall, the one on
+  // the right kept clear of the manager's spot at 20.3, 16.3), flowering ones from level 3; pictures from level 2 on
+  // the left wall (the camera never sees the right one's face) inside its cream band, clear of the waiters' station
+  // and of the post of the door to the cashier (14.28..14.5); the waiters' station from level 3 at the end of the
+  // pass, against the wall (no route, aisle or spot comes within 0.4 m of it); the three pendant lamps from level 4
+  // where toyLampList lights them at night
+  const PENDANTS = [-3.5, 0, 3.5].map((x) => [14 + x, 12.5]);
+  const BAND = { y0: 0.92, y1: WALL.in - 0.03, pad: 0.015 }; // (toywalls.js: a 1.5 m wall's cream band, from the chrome trim to the cap)
+  // the box round a kit piece as placed (in its parent's space), its contact card left out
+  function bodyBox(o) {
+    const b = new THREE.Box3(), card = toyShadow();
+    o.updateMatrix(); o.updateMatrixWorld(true);
+    const inv = o.parent ? new THREE.Matrix4().copy(o.parent.matrixWorld).invert() : null;
+    o.traverse((m) => { if (m.isMesh && m.material !== card) { m.geometry.computeBoundingBox(); const k = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld); if (inv) k.applyMatrix4(inv); b.union(k); } });
+    return b;
+  }
+  function dinerDecor(g, lv) {
+    const R = P.ROOMS.dining, wallX = R.x0 + WALL.t / 2; // (the left wall's face)
+    const at = (name, x, y, z, ry = 0) => { const p = diner(name); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return p; };
+    if (lv >= 2) for (const [x, z] of [[7.6, 16.4], [19.55, 16.45]]) at('plant_pot', x, 0, z);
+    if (lv >= 3) for (const [x, z] of [[7.6, 12.0], [20.4, 12.6]]) at('plant_pot_flowers', x, 0, z);
+    if (lv >= 2) for (const [name, z] of [['picture_large', 10.75], ['picture_medium', 12.35], ['picture_small', 13.55]]) {
+      const p = at(name, wallX + 0.003, 0, z, Math.PI / 2);
+      p.traverse((o) => { if (o.isMesh) o.castShadow = false; }); // (flat on a wall the key never lights)
+      const b = bodyBox(p), h = b.max.y - b.min.y, fit = Math.min(1, (BAND.y1 - BAND.y0 - 2 * BAND.pad) / h);
+      p.scale.setScalar(fit); // (a picture taller than the band is shown smaller)
+      p.position.y = (BAND.y0 + BAND.y1) / 2 - ((b.min.y + b.max.y) / 2) * fit;
+    }
+    if (lv >= 3) { const st = at('waiter_station', 0, 0, 9.25, Math.PI / 2); st.position.x = wallX + 0.01 - bodyBox(st).min.x; } // (its back to the wall)
+    if (lv >= 4) for (const [x, z] of PENDANTS) at('pendant_lamp', x, 2.9, z);
+  }
+
+  // (toy look) the back of the kitchen from our own kit (kitchen.glb), at today's places and levels: the fridges (a
+  // second from level 2, decorated from 3, both from 4), the counter run (the sink's splash from level 2, things on the
+  // counters), the shelf over the sink, a crate of vegetables more each level, the prep table; from level 3 a fifth
+  // counter with the stock pot under two wall cabinets. The wall pieces hang from the back wall's face, their bottom
+  // (the shelf: its board) at 1.32 m, over the splash and the things on the counters.
+  // None of it moves or pops, so it is merged into one mesh per material (the kit's body and its cards: two draws for
+  // the lot instead of two a piece), once per level (the room is rebuilt at every upgrade bought in it)
+  const KBACK = 0.15 + KST; // (the back row's centres: 0.63 m out from the back wall's face, as today's pieces)
+  const kitchenRows = new Map(); // level → [mesh per material]
+  function kitchenBack(g, lv) {
+    if (!kitchenRows.has(lv)) { const tmp = new THREE.Group(); kitchenPieces(tmp, lv); kitchenRows.set(lv, mergeByMaterial(tmp)); }
+    for (const m of kitchenRows.get(lv)) g.add(m.clone());
+  }
+  // the meshes under `root` (their transforms baked) → one mesh per material; the kit's geometry is indexed, with the
+  // same attributes on every piece
+  function mergeByMaterial(root) {
+    root.updateMatrixWorld(true);
+    const byMat = new Map(), out = [];
+    root.traverse((o) => { if (o.isMesh) { if (!byMat.has(o.material)) byMat.set(o.material, []); byMat.get(o.material).push(o.geometry.clone().applyMatrix4(o.matrixWorld)); } });
+    for (const [mat, gs] of byMat) {
+      const names = Object.keys(gs[0].attributes), nv = gs.reduce((n, q) => n + q.attributes.position.count, 0), idx = [], g = new THREE.BufferGeometry();
+      for (const name of names) {
+        const s = gs[0].attributes[name].itemSize, arr = new Float32Array(nv * s);
+        let v0 = 0;
+        const get = ['getX', 'getY', 'getZ', 'getW'].slice(0, s);
+        for (const q of gs) { const a = q.attributes[name]; for (let i = 0; i < a.count; i++) get.forEach((f, k) => { arr[(v0 + i) * s + k] = a[f](i); }); v0 += a.count; }
+        g.setAttribute(name, new THREE.BufferAttribute(arr, s));
+      }
+      let v0 = 0;
+      for (const q of gs) { for (let i = 0; i < q.index.count; i++) idx.push(q.index.getX(i) + v0); v0 += q.attributes.position.count; q.dispose(); }
+      g.setIndex(idx); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat), card = mat === toyShadow();
+      m.castShadow = m.receiveShadow = !card; if (card) m.renderOrder = -1;
+      out.push(m);
+    }
+    return out;
+  }
+  function kitchenPieces(g, lv) {
+    const at = (name, x, z = KBACK, ry = 0) => { const p = own('kitchen', name); p.position.set(x, 0, z); p.rotation.y = ry; g.add(p); return p; };
+    const wall = (name, x) => { const p = own('kitchen', name); p.position.set(x, 1.32 - (p.userData.bottom ?? p.userData.board ?? 0), WALL.t / 2 + 0.003); g.add(p); };
+    at(lv >= 3 ? 'fridge_3' : lv >= 2 ? 'fridge_2' : 'fridge_1', 20.15);
+    if (lv >= 2) at(lv >= 4 ? 'fridge_3' : 'fridge_1', 18.85);
+    at(lv >= 3 ? 'counter_mixer' : 'counter', 17.55);
+    at(lv >= 2 ? 'counter_sink_splash' : 'counter_sink', 16.29);
+    at(lv >= 2 ? 'counter_board' : 'counter', 15.03);
+    if (lv >= 2) at('counter_rack', 13.77);
+    wall(lv >= 3 ? 'shelf_deco' : 'shelf', 15.6);
+    ['crate_tomatoes', 'crate_lettuce', 'crate_onions', 'crate_potatoes'].slice(0, 1 + lv)
+      .forEach((name, k) => at(name, 7.75 + (k % 2) * 0.72, 0.55 + Math.floor(k / 2) * 0.72, [0.05, -0.04, -0.03, 0.06][k]));
+    at(lv >= 2 ? 'prep_table_deco' : 'prep_table', 9.6, 3.15);
+    if (lv >= 3) { at('counter_pot', 12.51); wall('wall_cabinet', 12.51); wall('wall_cabinet', 13.77); }
+  }
+  // (toy look) a station from our own kit (station_<dish>: its front, +z, to the pass, unturned; extras `top`, the
+  // height the food stands at, and `post`, the foot of the picture's post) with today's food on it:
+  // [food, size, x, z, ry, height over `top`]
+  const TOY_FOOD = {
+    burger: [['meat-patty', 0.26, -0.27, -0.25], ['meat-patty', 0.26, 0.27, 0.25], ['meat-patty', 0.26, 0.27, -0.25]], // (the cloche at -0.27, 0.22)
+    hotdog: [['hot-dog', 0.34, 0.1, -0.05, 0.2]],
+    doner: [['sandwich', 0.26, 0.45, -0.2, 0.4]],
+    pizza: [['pizza', 0.5, 0, 0.37]], // (on the peel in front of the oven's mouth)
+    noodle: [['frying-pan', 0.5, 0, -0.05, 0.6], ['chinese', 0.22, 0.4, 0.3, 0, -0.08]],
+    fish: [['fries', 0.2, 0.3, -0.05], ['fish', 0.26, 0.45, 0.15, 1.2]],
+    sushi: [['cutting-board-japanese', 0.55, -0.2, 0], ...[-0.35, -0.22, -0.09].map((x) => ['maki-salmon', 0.1, x, -0.05, 0, 0.04]), ['sushi-salmon', 0.12, 0.38, -0.05]],
+    icecream: [['ice-cream', 0.18, -0.25, -0.44], ['ice-cream-cup', 0.16, 0.25, -0.44]], // (on the shelf behind the tubs)
+  };
+  function toyStation(dish) {
+    const g = new THREE.Group(), s = own('kitchen', `station_${dish}`), { top, post } = s.userData;
+    g.add(s);
+    for (const [name, size, x, z, ry = 0, dy = 0] of TOY_FOOD[dish] || []) { const n = food(name, size); n.position.set(x, top + dy, z); n.rotation.y = ry; g.add(n); }
+    dishPost(g, dish, post[0], post[1], post[2]);
+    return g;
+  }
+
   const FURNISH = {
     entrance(g, lv, it, tag) {
       const nb = lv > 0 ? it.benches : 0;
@@ -500,6 +678,7 @@ export async function createWorld(game, markerEl) {
         tg.add(table(lv, false));
         for (const s of [-1, 1]) { const c = chair(lv, s, it.comfort); c.position.set(s * 0.72, 0, 0); tg.add(c); }
       }
+      if (TOY && hasKit('diner')) return dinerDecor(g, lv); // (the kit didn't load: today's things)
       // plants and pictures by level; the waiters' station by the pass
       if (lv >= 2) for (const [x, z] of [[7.6, 16.4], [20.4, 16.4]]) plant(g, x, z, 1);
       if (lv >= 3) for (const [x, z] of [[7.6, 12.0], [20.4, 12.6]]) plant(g, x, z, 0.8, '#ffcf3f');
@@ -516,7 +695,7 @@ export async function createWorld(game, markerEl) {
         const L = it[`st:${d.id}`];
         if (!L) {
           if (i === menu.length && S.capOf(G(), 'kitchen', `st:${d.id}`) > 0) {
-            const gh = new THREE.Mesh(boxGeo(2 * KST, KST, 2 * KST), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
+            const gh = new THREE.Mesh(boxGeo(2 * KST, KST, 2 * KST), SM({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
             gh.position.set(P.STATION_X(i), KST / 2, P.STATION_Z - 0.07); g.add(gh);
           }
           return;
@@ -525,7 +704,8 @@ export async function createWorld(game, markerEl) {
       });
       // the back of the kitchen (against the wall, facing the room): fridges, counters with a sink, a shelf, crates of
       // vegetables, a prep table; a little more of everything with the level
-      const back = (name, x, ry = 0, z = 0.15 + KST, s = KST) => { const p = piece('rbits', name, s, ry); p.position.set(x, 0, z); g.add(p); return p; };
+      if (TOY && hasKit('kitchen')) return kitchenBack(g, lv); // (toy look: our own kit; it didn't load: today's things)
+      const back =(name, x, ry = 0, z = 0.15 + KST, s = KST) => { const p = piece('rbits', name, s, ry); p.position.set(x, 0, z); g.add(p); return p; };
       back(lv >= 3 ? 'fridge_A_decorated' : lv >= 2 ? 'fridge_A' : 'fridge_B', 20.15);
       if (lv >= 2) back(lv >= 4 ? 'fridge_A_decorated' : 'fridge_B', 18.85);
       back(lv >= 3 ? 'kitchencounter_straight_A_decorated' : 'kitchencounter_straight_A', 17.55);
@@ -578,7 +758,7 @@ export async function createWorld(game, markerEl) {
       // a bookcase on the back wall, Uncle Ferdi's portrait above the desk, a safe, a plant, a lamp
       at('furniture', 'bookcaseClosedWide', KN, 5.5, 0.47, Math.PI);
       if (lv >= 2) at('furniture', 'books', KN, 5.2, 0.45, Math.PI, 1.83);
-      const fr = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshStandardMaterial({ map: artTexture('ferdi'), roughness: 0.7 }));
+      const fr = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), SM({ map: artTexture('ferdi'), roughness: 0.7 }));
       fr.position.set(2.4, 1.85, 0.17); g.add(fr);
       box(1.1, 1.1, 0.06, M('#d4a640', { metalness: 0.5, roughness: 0.35 }), 2.4, 1.3, 0.13, g, false);
       box(0.7, 0.8, 0.6, M('#3a3f4a', { metalness: 0.4, roughness: 0.4 }), 0.6, 0, 6.8, g);
@@ -594,7 +774,7 @@ export async function createWorld(game, markerEl) {
         const t = P.TABLES.terrace[i];
         const tg = tag(new THREE.Group(), `table:${i}`); tg.position.set(t.x, 0, t.z); g.add(tg);
         tg.add(table(lv, true));
-        for (const s of [-1, 1]) { const c = chair(lv, s, it.parasols * 2); c.position.set(s * 0.72, 0, 0); tg.add(c); }
+        for (const s of [-1, 1]) { const c = chair(lv, s, it.parasols * 2, true); c.position.set(s * 0.72, 0, 0); tg.add(c); }
       }
       // a fence with planters along the street and the alley
       for (let x = 11.6; x < 27.6; x += 2.0) { box(1.6, 0.42, 0.42, M('#8a5a3c'), x + 0.8, 0, 22.7, g); ball(0.32, M('#4f9a3a'), x + 0.8, 0.5, 22.7, g, 2.2, 0.75, 0.9); }
@@ -631,7 +811,8 @@ export async function createWorld(game, markerEl) {
     bay(g, lv) {
       if (!lv) return;
       const at = (kit, name, sc, x, z, ry = 0, y = 0) => { const p = piece(kit, name, sc, ry); p.position.set(x, y, z); g.add(p); return p; };
-      at('rbits', 'kitchencounter_straight_B', KST, 22.7, 0.15 + KST);
+      if (TOY && hasKit('kitchen')) { const c = own('kitchen', 'counter'); c.position.set(22.7, 0, KBACK); g.add(c); } // (toy look: the kitchen's counter)
+      else at('rbits', 'kitchencounter_straight_B', KST, 22.7, 0.15 + KST);
       at('rbits', 'shelf_papertowel', KST, 22.7, 0.16, 0, 1.75);
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: canvasTex(256, 64, (c, W, Hh) => { c.fillStyle = '#e2382b'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#fff'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('DELIVERY', W / 2, Hh / 2 + 2); }) }));
       sign.position.set(25.6, 2.1, 0.17); g.add(sign);
@@ -640,7 +821,7 @@ export async function createWorld(game, markerEl) {
       if (lv >= 2) at('fbits', 'cabinet_medium', KK, 27.3, 0.15 + KK * 0.5, 0);
       if (lv >= 3) at('furniture', 'coatRackStanding', KN, 21.6, 1.0);
       // the garage door: a hazard stripe on the floor
-      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 2.4), new THREE.MeshStandardMaterial({ map: canvasTex(16, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#1f2329' : '#f2c230'; c.fillRect(0, i * 8, 16, 8); } }) }));
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 2.4), SM({ map: canvasTex(16, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#1f2329' : '#f2c230'; c.fillRect(0, i * 8, 16, 8); } }) }));
       stripe.rotation.x = -Math.PI / 2; stripe.position.set(27.7, 0.012, 4.4); g.add(stripe);
     },
   };
@@ -656,7 +837,7 @@ export async function createWorld(game, markerEl) {
       disc(r, border); disc(r * 0.86, ring); disc(r * 0.8, field);
       c.strokeStyle = ring; c.lineWidth = 3; c.globalAlpha = 0.5; c.beginPath(); c.arc(r, r, r * 0.55, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1;
     }));
-    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ map: rugTex.get(k), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48), SM({ map: rugTex.get(k), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.rotation.x = -Math.PI / 2; m.scale.set(rx, rz, 1); m.position.set(x, 0.012, z); m.receiveShadow = true;
     return m;
   }
@@ -682,6 +863,7 @@ export async function createWorld(game, markerEl) {
   // things on it
   const ST_BASE = { burger: 'stove_multi', noodle: 'stove_single', pizza: 'oven', sushi: 'kitchentable_A', doner: 'kitchencounter_straight_A' };
   function stationModel(dish, lv, L) {
+    if (TOY && getNode('kitchen', `station_${dish}`)) return toyStation(dish); // (toy look: our own kit)
     const g = new THREE.Group(), base = ST_BASE[dish] || 'kitchencounter_straight_B';
     g.add(piece('rbits', base, KST, Math.PI));
     const top = (base === 'oven' ? 2.02 : base.startsWith('stove') ? 1.2 : 1.0) * KST;
@@ -698,12 +880,19 @@ export async function createWorld(game, markerEl) {
       case 'icecream': box(1.1, 0.3, 0.9, M('#ffffff', { roughness: 0.5 }), 0, top, 0, g); box(1.0, 0.03, 0.8, M('#bfe3f5', { transparent: true, opacity: 0.55, roughness: 0.1 }), 0, top + 0.3, 0, g); put('ice-cream', 0.18, -0.25, -0.05, top + 0.33); put('ice-cream-cup', 0.16, 0.25, -0.05, top + 0.33); break;
       default: break;
     }
-    // the dish's picture on a little post at the back
-    cyl(0.025, 0.025, 1.0, steel, 0, top, 0.5, g, 6);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: artTexture('dish-' + dish), transparent: true, alphaTest: 0.1 }));
-    sg.position.set(0, top + 1.2, 0.5); g.add(sg);
+    dishPost(g, dish, 0, top, 0.5);
     void L;
     return g;
+  }
+  // the dish's picture on a little post at the back of its station, the post's foot at x, y, z (toy look: one plane and
+  // one material per dish, shared by the kitchen's rebuilds, which happen at every upgrade bought in it)
+  const signMats = new Map();
+  function dishPost(g, dish, x, y, z) {
+    cyl(0.025, 0.025, 1.0, M('#c4ccd5', { metalness: 0.45, roughness: 0.38 }), x, y, z, g, 6);
+    const mat = () => new THREE.MeshBasicMaterial({ map: artTexture('dish-' + dish), transparent: true, alphaTest: 0.1 });
+    if (TOY && !signMats.has(dish)) signMats.set(dish, mat());
+    const sg = new THREE.Mesh(TOY ? planeGeo(0.5, 0.5) : new THREE.PlaneGeometry(0.5, 0.5), TOY ? signMats.get(dish) : mat());
+    sg.position.set(x, y + 1.2, z); g.add(sg);
   }
 
   // ---------- markers: room labels ----------
@@ -767,9 +956,11 @@ export async function createWorld(game, markerEl) {
     const free = reuse && pool.get(id);
     if (free?.length) { const c = free.pop(); c.obj.visible = true; actors.add(c.obj); cb(c); return; }
     makeChar(id).then((c) => {
+      if (TOY) toyify(c.obj);
       c.obj.scale.setScalar(CH); c.id = id; c.reuse = reuse;
       c.obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
       addEat(c);
+      if (TOY) { c.blob = toyBlob(0.34 / CH, 0.42); c.blob.renderOrder = -1; c.obj.add(c.blob); } // (toy look: a soft contact shadow, kept on the floor: setPose)
       actors.add(c.obj); cb(c);
     }).catch(() => {});
   }
@@ -812,6 +1003,7 @@ export async function createWorld(game, markerEl) {
     if (!v.c) return;
     const o = v.c.obj;
     o.position.set(v.x, v.y, v.z);
+    if (v.c.blob) { v.c.blob.visible = !v.kitSeat; v.c.blob.position.y = (0.012 - v.y) / CH; } // (none on a kit chair: it has its own)
     let dh = ry - o.rotation.y; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     o.rotation.y += dh * Math.min(1, dt * 12 || 1);
     if (v.c.cur !== anim) { v.c.play(anim, 0.18); v.c.cur = anim; }
@@ -838,16 +1030,17 @@ export async function createWorld(game, markerEl) {
     for (const c of g.cust) {
       const key = 'c' + c.id; live.add(key);
       const v = c.vip ? view(key, VIP_LOOK[c.vip][0], VIP_LOOK[c.vip][1]) : view(key, CHARS[c.ch % CHARS.length]);
-      let x, z, ry, anim = 'idle', y = 0;
+      let x, z, ry, anim = 'idle', y = 0, spotId = null;
       if (c.st === 'go') {
         placeOnRoute(c.a, c.b, c.t0, c.dur, tmp); [x, z, ry] = tmp; anim = 'walk';
       } else {
-        const spotId = c.st === 'bench' ? c.bench : c.st === 'queue' ? `q:${Math.max(0, g.queue.indexOf(c.id))}` : c.st === 'pay' ? `reg:${c.reg}` : c.seat || c.at;
+        spotId = c.st === 'bench' ? c.bench : c.st === 'queue' ? `q:${Math.max(0, g.queue.indexOf(c.id))}` : c.st === 'pay' ? `reg:${c.reg}` : c.seat || c.at;
         const sp = P.SPOTS[spotId] || P.SPOTS.front;
         x = sp.x; z = sp.z; ry = sp.ry;
         if (sp.sit) { anim = c.st === 'eat' && v.c?.actions['sit-eat'] ? 'sit-eat' : 'sit'; y = (spotId[0] === 'b' ? 0.27 : H.seat) + SIT.y; x -= Math.sin(ry) * SIT.back; z -= Math.cos(ry) * SIT.back; }
         else if (c.st === 'pay' || c.st === 'inspect') anim = 'interact-right';
       }
+      v.kitSeat = TOY && y > 0 && spotId.startsWith('d:'); // (toy look: seated on a dining-hall chair, the kit's)
       setPose(v, x, z, ry, anim, y, dt, snap);
       // a guest of note wears a name tag over their head
       if (c.vip) {
@@ -966,7 +1159,7 @@ export async function createWorld(game, markerEl) {
     for (const x of [x0, x1]) box(t * 0.6, t * 0.6, z1 - z0, scafMat, x, 1.1, (z0 + z1) / 2, g, false);
     const own = [];
     const tape = (len, x, z, ry) => {
-      const mat = new THREE.MeshStandardMaterial({ map: tapeTex(len), side: THREE.DoubleSide, roughness: 0.7 }), geo = new THREE.PlaneGeometry(len, 0.26);
+      const mat = SM({ map: tapeTex(len), side: THREE.DoubleSide, roughness: 0.7 }), geo = new THREE.PlaneGeometry(len, 0.26);
       const m = new THREE.Mesh(geo, mat); m.position.set(x, h - 0.22, z); m.rotation.y = ry; g.add(m); own.push(mat.map, mat, geo);
     };
     for (const z of [z0, z1]) tape(x1 - x0, (x0 + x1) / 2, z + (z === z1 ? 1 : -1) * (t / 2 + 0.01), 0);
@@ -1066,7 +1259,7 @@ export async function createWorld(game, markerEl) {
   const SKY = { day: C('#9cc3d3'), dusk: C('#e9a27a'), night: C('#1d2742') };
   const HEMI = { day: C('#fff6ea'), dusk: C('#ffd2a8'), night: C('#a8b0e0') }, SUN = { day: C('#fff0d8'), dusk: C('#ffae6a'), night: C('#a9b8ff') };
   const winMat = M('#9fc3d6', { emissive: '#3c5a6a', emissiveIntensity: 0.25, roughness: 0.3 }), shopMat = M('#cfe8f5', { roughness: 0.1, transparent: true, opacity: 0.35, emissive: '#9fd0ea', emissiveIntensity: 0.15 });
-  const roomGlow = new THREE.Group(); scene.add(roomGlow);
+  const roomGlow = new THREE.Group(); scene.add(roomGlow); roomGlow.visible = !TOY; // (toy look: the lamps light the rooms themselves, toyLampList)
   for (const id of S.ROOM_IDS) {
     const R = P.ROOMS[id]; if (R.outdoor) continue;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(R.x1 - R.x0 - 0.4, R.z1 - R.z0 - 0.4), roomGlowMat); m.rotation.x = -Math.PI / 2; m.position.set((R.x0 + R.x1) / 2, 0.03, (R.z0 + R.z1) / 2); m.userData.room = id; m.renderOrder = 1; roomGlow.add(m);
@@ -1078,19 +1271,39 @@ export async function createWorld(game, markerEl) {
     const dusk = Math.max(0, 1 - Math.abs(h - 7) / 1.4, 1 - Math.abs(h - 19.6) / 1.6);
     return { day: up, dusk: Math.min(1, dusk) };
   }
+  // (toy look) the night's lamps as light on the ground (toy.js): the rooms in use, the street lamps, the terrace's
+  // string lights, the dining hall's chandeliers
+  function toyLampList() {
+    const l = [];
+    for (const id of S.ROOM_IDS) {
+      const R = P.ROOMS[id], lv = lvNow(id);
+      if (!lv || (R.outdoor && lv < 2)) continue;
+      l.push({ x0: R.x0, z0: R.z0, x1: R.x1, z1: R.z1, k: R.outdoor ? 0.35 : 0.42 });
+      if (R.outdoor) continue; // (the ceiling lamps: pools about 4.5 m apart)
+      const nx = Math.max(1, Math.round((R.x1 - R.x0) / 4.5)), nz = Math.max(1, Math.round((R.z1 - R.z0) / 4.5));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) l.push({ x: R.x0 + (R.x1 - R.x0) * (i + 0.5) / nx, z: R.z0 + (R.z1 - R.z0) * (j + 0.5) / nz, r: 2.8, k: 0.32 });
+    }
+    for (const p of streetLamps) l.push({ x: p.x, z: p.z, r: 4.2, k: 1.0 });
+    if (lvNow('dining') >= 4) for (const [x, z] of PENDANTS) l.push({ x, z, r: 2.6, k: 0.35 }); // (dinerDecor's pendant lamps)
+    return l;
+  }
   let lastH = -1;
   function lightTick() {
     const h = S.hourOf(G());
     if (Math.abs(h - lastH) < 0.02) return; lastH = h;
     const { day, dusk } = daylight(h), night = 1 - day;
     const mix = (o) => tmpC.copy(o.night).lerp(o.day, day).lerp(o.dusk, dusk * 0.7);
-    scene.background.copy(mix(SKY));
-    hemi.color.copy(mix(HEMI)); hemi.intensity = 1.25 + 0.45 * day;
-    sun.color.copy(mix(SUN)); sun.intensity = 0.6 + 1.8 * day;
+    if (TOY) { toyTick(day, dusk); toyLamps(toyLampList()); } // (toy.js: the toy look's own sky, lights and lamps)
+    else {
+      scene.background.copy(mix(SKY));
+      hemi.color.copy(mix(HEMI)); hemi.intensity = 1.25 + 0.45 * day;
+      sun.color.copy(mix(SUN)); sun.intensity = 0.6 + 1.8 * day;
+    }
     winMat.emissive.set(night > 0.5 ? '#ffcf7a' : '#3c5a6a'); winMat.emissiveIntensity = 0.25 + night * 0.9;
     shopMat.emissive.set(night > 0.5 ? '#ffd28a' : '#9fd0ea'); shopMat.emissiveIntensity = 0.15 + night * 0.7;
     lampMat.opacity = night; poolMat.opacity = night * 0.35;
     roomGlowMat.opacity = night * 0.32;
+    if (TOY) poolMat.opacity = roomGlowMat.opacity = 0; // (toy look: the lamps light the ground themselves, toyLampList)
     for (const m of roomGlow.children) m.visible = lvNow(m.userData.room) > 0;
   }
 
@@ -1101,6 +1314,7 @@ export async function createWorld(game, markerEl) {
     const n = src.clone(true), b = new THREE.Box3().setFromObject(src), k = len / (b.max.z - b.min.z);
     n.scale.setScalar(k);
     n.traverse((o) => { if (o.isMesh) { o.castShadow = true; if (tint) { o.material = o.material.clone(); o.material.color.set(tint); } } });
+    if (TOY) toyify(n);
     g.add(n); g.visible = false; scene.add(g);
     if (sign) {
       const tex = canvasTex(256, 64, (c, W, Hh) => { c.fillStyle = '#ffcf3f'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#b3201a'; c.font = 'bold 38px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sign, W / 2, Hh / 2 + 2); });
@@ -1152,6 +1366,7 @@ export async function createWorld(game, markerEl) {
         w = { b: null, tier, k, path: ridePath(k) }; bikes.set(s.id, w);
         makeBike(tier, { char: CHARS[(s.id * 5 + 2) % CHARS.length], helmet: HELMETS[k], rider: true }).then((b) => {
           if (bikes.get(s.id) !== w) return;
+          if (TOY) { toyify(b.root); const bl = toyBlob(0.5 / 0.9, 0.4); bl.scale.z = 1.7; bl.renderOrder = -1; b.root.add(bl); } // (a soft contact shadow, along the motor)
           b.root.scale.setScalar(0.9); scene.add(b.root); w.b = b;
         }).catch(() => {});
       }

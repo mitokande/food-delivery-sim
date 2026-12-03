@@ -1,0 +1,331 @@
+# Ferdi's: the "toy diner" look
+
+The art direction for Ferdi's (`idle4.html`), tried next to today's look behind `?look=toy`.
+Status (2026-12-03): the light, the material, the walls, every floor, the dining hall's furniture and the kitchen's
+furniture and appliances are built (see "As built" at the end). The other rooms' furniture, the surroundings, the
+characters and the interface art still come from today's kits.
+Today's look is Kenney and KayKit kit models at three scales, flat canvas floors, a sun that sits behind the camera
+and painted interface art on top: it reads as an asset-kit prototype. The toy look replaces it with one hand-made
+miniature: a 1950s family diner built like a soft vinyl toy set, with our own models, surfaces, light and shader.
+
+Without `?look=toy` the game must stay exactly as it is today (same pixels, same cost).
+
+## The five rules
+
+### 1. Palette (locked)
+
+Six colours, each in three values, plus two neutrals. Nothing outside this table reaches the screen through the
+world (characters and food keep their own colours until their turn).
+
+| Colour | light | base | dark | Used for |
+|---|---|---|---|---|
+| cherry | `#e0524a` | `#c8312f` | `#8f1f24` | vinyl seats, counter tops, door, outer wall base, awnings |
+| cream | `#fbf3e2` | `#f3e6cf` | `#d9c6a5` | wall caps and upper walls, light floor tiles, enamel |
+| mint | `#8fd3c3` | `#5fb7a6` | `#3d8a7c` | wall wainscot, chairs, fridges, window frames |
+| wood | `#d18a52` | `#b5693a` | `#7d4526` | plank floors, terrace deck, crates, picture frames |
+| chrome | `#e3e8ee` | `#b9c0c8` | `#7c8490` | table bases, trim strips, kitchen steel, stanchions |
+| ink | `#4a4856` | `#2b2a33` | (none) | dark floor tiles, rubber, signs; never pure black |
+| milk (neutral) | | `#fbf6ea` | | table tops, white tiles, plates |
+| stone (neutral) | | `#a39c94` | | grout, concrete, ruins |
+
+Small accents, under 5% of the screen: mustard `#f0b93a` (lamps, bulbs, the mustard bottle), leaf `#5d9f4a` (plants).
+Shadows and occlusion are never grey or black: they shift towards lilac (`#8d86c9` over a light surface).
+
+### 2. Shape language
+
+- Every edge is rounded. Bevel radius 0.03 m or more on furniture, 0.06 to 0.1 m on large forms (wall caps, counters).
+- Chunky: legs, rims and slabs about 1.5 times as thick as the real thing. Nothing thinner than 0.04 m.
+- Simple silhouettes that read at 30 pixels per metre (a phone, zoomed out). Detail that vanishes at that size is
+  not modelled.
+- Proportions of a toy: slightly squat, soft, friendly. No sharp points, no thin wires.
+
+### 3. One light rig
+
+- One warm key light from the upper left of the screen. Shadows are soft and fall to the right.
+- The camera looks from +x +z (yaw 45°, 0.76 rad down), so screen-left is (−x, +z) and screen-right is (+x, −z).
+  A key light at about (−15, 30, +21) from its target puts the shadows on the right. Today's sun sits at
+  (+16, 34, +19) from the target, which is behind the camera, and that is why the scene looks flat.
+- Cool lilac ambient from below, cream from above, a weak cool fill from the right so that no face goes black.
+- Baked ambient occlusion in corners, under caps and under furniture. No screen-space AO, no post-processing
+  passes: phones cannot afford them.
+- The values live in one table, `RIG` in `js/idle4/toy.js`, as [night, day, dusk] per value. By day: key `#ffeedc`
+  × 1.1, sky `#f4f4ff` and ground `#b7b0bd` × 2.815, fill `#cfd6ff` × 0.3, background `#9cc3d3`. The key is nearly
+  white on purpose: a warm key turns cherry pure red and wood orange. The warmth comes from a warm haze on lit
+  faces, the rim sheen and a light vignette.
+- The light's direction is fixed all day (the clock changes colours and strengths, not the angle), and the shadow
+  map is fixed in the world over the building and the street, so nothing swims when the camera pans. The
+  neighbouring buildings cast no shadows.
+- At night the rooms are lit by their lamps (a field on the ground, `toyLamps`), warm inside, lilac outside.
+
+### 4. Surfaces
+
+- Every floor has a pattern baked offline from our own procedural shaders (`tools/toylook/`, output in
+  `assets/toylook/`).
+  Dining hall: black-and-cream checker terrazzo with 1 m tiles, so the 14 × 9 m room holds whole tiles.
+- Walls have three bands and a cap: a wainscot up to about half height, a thin trim strip, cream above, and a thick
+  rounded cream cap on top. A wall that ends (at a door, at a corner that sticks out) ends in a chunky rounded
+  cherry post. The whole building shares one scheme for now: cherry base strip, mint wainscot, chrome trim, cream
+  upper band, cream cap. The outside face of the outer walls is cherry below and cream above.
+- Flat single-colour planes larger than 2 m² do not exist: a floor has tiles or planks, a wall has bands.
+
+### 5. One material
+
+- Matte, clay-like bodies. Gloss only on chrome and on vinyl, enamel and glazed surfaces.
+- Soft stepped lighting (a gentle two-step ramp, not a hard cel edge), coloured shadows, a soft rim sheen on the
+  key-light side, baked occlusion from the vertex colours.
+- It costs no more than today's `MeshStandardMaterial`.
+- The toy look has its own grade (`TOY_GRADE` in `toy.js`, passed to `installGrade` in `js/look.js`): no saturation
+  boost, no toe, no S-curve, a late shoulder. A palette colour reaches the screen as the light leaves it: lit faces
+  land between the colour's base and light value, shade sides near its dark value shifted lilac. Floors are
+  therefore baked in plain palette colours. The measured table is in the look-dev folder (`palette-table.txt`).
+
+## Scene facts
+
+- three.js 0.186.1 from the CDN through the import map in `idle4.html`. No build step, no new dependencies.
+- Units are metres. The building is 28 × 23 m (`js/idle4/plan.js`). Dining hall: x 7 to 21, z 8 to 17.
+- Characters are 1.6 m tall chibi figures. Table tops are at 0.55 m, seat tops at 0.27 m, counters at 0.7 m.
+  A chair stands 0.72 m from its table's centre. Inner walls are 1.5 m high and 0.3 m thick, back and left outer
+  walls 2.7 m, front and right outer walls 0.55 m (cut low so that the rooms show).
+- Orthographic camera; the view is 24 to 30 m high by default and zooms in to 12 m. A phone shows 30 to 70 device
+  pixels per metre.
+- The light follows the game clock (`lightTick` in `world.js`): day, dusk, night with lamps and lit windows.
+- Quality tiers (`main.js`): low has no shadows and pixel ratio 1, medium is the phone default.
+
+## Contracts between the parts
+
+### The gate
+
+`js/idle4/toy.js` exports `TOY` (true with `?look=toy`). Every change to the existing game code is behind it.
+
+### `js/idle4/toy.js` (the light rig and the material)
+
+These signatures are fixed; other parts call them.
+
+```js
+export const TOY;                    // boolean
+export const TOY_GRADE;              // the options main.js passes to installGrade (js/look.js)
+export function toyMat(color, opts); // cached material for code-built meshes. opts: gloss 0..1, metal, vertexColors
+                                     // (rgb colour, a baked occlusion), map, emissive, emissiveIntensity,
+                                     // transparent, opacity, side
+export function toyMaterial(opts);   // the same, not cached (a floor with its own texture repeat)
+export function toyKit();            // the one material of our own kit models
+export function toyShadow();         // the material of the baked contact-shadow cards
+export function toyBlob(r, strength);// a round contact card for what has none baked (a character, an old kit piece)
+export function toyify(root);        // swaps the materials of someone else's kit piece or a character for toy ones
+export function toyRig(scene, hemi, sun); // sets up the rig once (key direction, fill, shadow map, lamp field)
+export function toyLamps(list);      // the night's lamps: rooms { x0, z0, x1, z1, k } and pools { x, z, r, k }
+export function toyTick(day, dusk);  // the clock: lights, sky and the material's uniforms
+```
+
+In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY` is on.
+
+### Vertex data of our own geometry (kit models and code-built walls)
+
+- `COLOR_0` is RGBA. `rgb` is the surface colour (authored as an sRGB hex, stored linear). `a` is the baked ambient
+  occlusion: 1 is open, 0.35 is the deepest corner. The shader tints occluded areas lilac, so the colour itself
+  must not be darkened for occlusion.
+- `TEXCOORD_0.x` holds a material id per face as `(id + 0.5) / 16` (the convention of `tools/blender/props.py`
+  and `js/city/props.js`). Faces with different ids do not share vertices.
+
+| id | Surface | Look |
+|---|---|---|
+| 0 | clay | matte, the default |
+| 1 | gloss | vinyl, enamel, glazed ceramic, laminate: a broad soft highlight |
+| 2 | glass | cool sheen |
+| 3 | lamp glass | glows, more at night |
+| 5 | chrome | metal with a painted sky-and-floor reflection |
+| 7 | foliage | matte with a light top |
+| 9 | cloth | soft, velvety rim |
+| 10 | emissive | always lit |
+
+### Kit models (`assets/models/diner.glb`, built by `tools/blender/diner.py`)
+
+- Follow `tools/blender/props.py`: metres at the game's scale (no scaling at runtime), glTF +Y up, front +Z, one
+  top-level node per model named as the model, origin on the floor at the footprint centre, material `toy`.
+- The first set, for the dining hall: `table_round` (milk top with a chrome rim, chrome pedestal; top at 0.55 m,
+  0.92 m across), `chair_diner_1` to `chair_diner_4` (the four comfort tiers, from a plain chrome-and-mint chair to
+  a plush cherry one; seat top at 0.27 m, the sitter faces +Z), `table_setting` (ketchup, mustard and a napkin
+  holder, stands on a table top), `plant_pot` and `plant_pot_flowers`, `pendant_lamp` (hangs from y = 0 downwards;
+  origin at the ceiling point), `picture_large`, `picture_medium`, `picture_small` (origin at the back centre, on
+  the wall), `waiter_station`.
+- The second set, for the kitchen (`assets/models/kitchen.glb`, built by `tools/blender/kitchen.py`, which imports
+  `diner.py`'s modelling, occlusion, card and export code): the back row, the prep table, the crates and one cooking
+  station per dish, at today's footprints and work heights (the kitchen's work tops are at 0.63 m: today's kit
+  counters at the kitchen's scale, kept so nothing moves). `fridge_1` to `fridge_3` (the level variants), `counter`
+  and its variants `counter_sink`, `counter_sink_splash`, `counter_rack`, `counter_pot`, `counter_mixer`,
+  `counter_board` (1.25 m wide: modules stand 1.26 m apart; flush with the wall 0.63 m behind their centre),
+  `wall_cabinet` and `shelf`, `shelf_deco` (on the wall, origin at the back centre; extras `bottom` and `board`: the
+  cabinet's bottom and the shelf's board top above the origin), `prep_table`, `prep_table_deco`, `crate_tomatoes`,
+  `crate_lettuce`, `crate_onions`, `crate_potatoes`, and `station_<dish>` for burger, hotdog, doner, pizza, noodle,
+  fish, sushi, icecream. A station's front (+Z) is the pass side (the side the camera and the guests see; the cook
+  works from -Z) and it is placed unturned; its extras `top` (the height its dish's food stands at) and `post` (the
+  foot of the post with the dish's picture), in glTF axes.
+- Under each model a contact-shadow card: a second primitive or child mesh with a material named `toy_shadow`,
+  flat on the floor at y = 0.012, `COLOR_0.rgb` white and `COLOR_0.a` the shadow strength (0 at the rim, at most 0.5
+  under the model), baked from the model's own occlusion of the floor. A card is a fan of about 50 triangles: its
+  softness comes from the vertex strengths (the card shader eases them out), not from its triangle count.
+
+### Baked surfaces (`assets/toylook/`, built by `tools/toylook/`)
+
+- Tileable `.webp` colour textures, sRGB, mip-friendly (no detail that shimmers when minified).
+- `assets/toylook/surfaces.json` lists them as `{ "<name>": { "file": "<name>.webp", "metres": [w, d] } }`, where
+  `metres` is the world size of one repeat. Room floors are laid from the room's corner, so tile sizes divide 1 m.
+  `world.js` also passes an optional `gloss` per surface to the floor material; the bake's `encode.py` does not
+  keep unknown keys yet, so a rebake would drop it.
+- Rebuild with `node tools/toylook/bake.mjs [name ...] [--ss N] [--sheet <png>]`. No grit finer than a centimetre:
+  it shimmers at 30 to 70 pixels per metre.
+
+| name | Surface | Where |
+|---|---|---|
+| `checker` | ink and cream terrazzo checker, 1 m tiles | dining hall |
+| `tile` | milk-white glazed tiles, 0.5 m, stone grout | kitchen |
+| `terrazzo` | cream terrazzo slabs, 1 m, thin brass-coloured joints | entrance, cashier |
+| `planks` | warm wood planks | staff room |
+| `deck` | wide weathered deck boards with gaps | terrace |
+| `carpet` | cherry carpet with a soft woven pattern | office |
+| `pavers` | cream and stone pavement slabs, 1 m | around the building |
+| `asphalt` | ink asphalt, fine speckle | the street |
+
+### Walls (`js/idle4/toywalls.js`)
+
+`buildWalls()` in `world.js` hands over to `buildToyWalls(ctx)` when `TOY` is on, with
+`ctx = { g, SEGS, WALL, H, FACADE, styleOf, lvNow, shopMat, winMat }`. It is called again whenever a room changes
+level. `toywalls.js` is a dynamic import, loaded only under the flag.
+
+## Looking at it
+
+The standard screenshot (every room built up, a calm morning, interface hidden):
+
+```
+shot.sh <outdir> [look=toy|old] [hour=10.67] [focus=''|dining|kitchen|…] [zoom=14] [VW=1280] [VH=900] [extra-js-file]
+```
+
+It writes `<outdir>/idle4-0.png` in about a minute and can run several times in parallel. The script and the
+reference pictures (the target painting, today's game from the same camera, the light test) are in the look-dev
+scratch folder named in each task.
+
+## As built (2026-12-03)
+
+### What the game does under `?look=toy`
+
+- `world.js` loads the kits `diner` and `kitchen`, `surfaces.json`, the floor textures and `toywalls.js` with the
+  other kits, before the first frame. Without the flag none of them is requested; the only extra file is `toy.js`
+  (the gate).
+- Floors: every room and the outside ground use the baked surfaces. Room floors start at the room's front-left
+  corner, outside planes at world (0, 0). One texture upload per surface.
+- Walls: four meshes for the whole building (body, terrace glass, shop glass, occlusion strips on the floor).
+  Bands on walls of 1.5 m and more: cherry gloss base to 0.12 m, mint wainscot to 0.86, chrome trim to 0.92, cream
+  above. Low walls: cherry to 0.09, mint to 0.40, chrome to 0.45, cream above. Cap 0.42 m wide, 0.13 m above the
+  wall, radius 0.06. Door posts 0.22 × 0.38 m, corner posts 0.5 m with a cream knob. The pass has a cherry gloss top
+  0.62 m deep.
+- Dining hall: `table_round` and the four `chair_diner_N` comfort tiers replace today's table and chair at every
+  level (if the kit fails to load, today's furniture is used). Plants from level 2, flowering ones from 3, pictures
+  from 2 on the left wall only (the camera never sees the right wall's face), the `waiter_station` from 3 at the
+  end of the pass, three pendant lamps from 4. The terrace keeps today's pieces.
+- Kitchen: the kitchen kit replaces today's back row, prep table, crates and stations at every level, at today's
+  places (if the kit fails to load, today's pieces are used). By level: one fridge (`fridge_1`), the counter run with
+  the sink, the shelf, two crates and the plain prep table at 1; a second fridge, the sink's splash, the board and
+  rack counters, a third crate and the decorated prep table at 2; the decorated fridge, the mixer counter, the
+  decorated shelf, the fourth crate, the pot counter and two wall cabinets at 3; both fridges decorated at 4 (5 as
+  4). The back row never moves or pops, so it is merged into one mesh per material (the body, the cards), once per
+  level and cached: two draws for all of it. The stations stay separate (they pop in when built): `station_<dish>`
+  with the food kit's props on it at the model's `top` and the dish's picture post at `post`. The courier bay's
+  counter is the kit's `counter`. The dish pictures share one plane and one material per dish (today's code makes
+  new ones at every rebuild of the kitchen, which is every upgrade bought in it).
+- Characters, motors and the terrace's table sets carry a `toyBlob()`. A character's blob is hidden while they sit
+  on a kit chair. Today's room-glow planes and lamp pools are hidden: the lamps light the rooms themselves.
+
+### The kit as built (`tools/blender/diner_build.sh` rebuilds and checks it, about 3 minutes)
+
+| model | size x, y, z (m) | triangles + card |
+|---|---|---|
+| `table_round` | 0.91, 0.55, 0.91 | 684 + 50 |
+| `chair_diner_1` (thin, matte mint) | 0.50, 0.69, 0.49 | 448 + 50 |
+| `chair_diner_2` (glossy mint vinyl) | 0.51, 0.84, 0.54 | 714 + 50 |
+| `chair_diner_3` (cream shell back) | 0.54, 0.93, 0.57 | 796 + 50 |
+| `chair_diner_4` (plush cherry, cream piping) | 0.57, 0.79, 0.64 | 856 + 50 |
+| `table_setting` | 0.08, 0.18, 0.31 | 378 + 50 |
+| `plant_pot` | 0.61, 0.95, 0.59 | 506 + 50 |
+| `plant_pot_flowers` | 0.47, 0.62, 0.45 | 573 + 50 |
+| `pendant_lamp` (hangs 0.72 m, lamp-glass shade) | 0.40, 0.72, 0.40 | 384 |
+| `picture_large`, `_medium`, `_small` | 0.74 × 0.52, 0.40 × 0.50, 0.36 × 0.36 | about 360 each |
+| `waiter_station` (counter at 0.70) | 1.05, 0.96, 0.57 | 1130 + 60 |
+
+A floor piece is one mesh with two primitives: `toy`, then `toy_shadow`. A picture's origin is the centre of its
+back. The pictures fit the 0.55 m cream band of a 1.5 m wall.
+
+### The kitchen kit as built (`tools/blender/kitchen_build.sh` rebuilds, checks and renders it, about 5 minutes)
+
+Cream gloss bodies on an ink plinth, chrome trim and handles, cherry laminate tops with a chrome edge on the back row,
+steel tops on the stations, mint fridges, wooden crates; boards and the pizza peel in pale `cream_dk` (in `wood_lt`
+they read orange). 18.5k triangles for all 27 models, 189 KB.
+
+| model | size x, y, z (m) | triangles + card |
+|---|---|---|
+| `fridge_1` (one door) | 1.20, 1.57, 1.29 | 248 + 50 |
+| `fridge_2` (freezer over fridge, cherry badge) | 1.20, 1.57, 1.29 | 332 + 50 |
+| `fridge_3` (the same, a bread bin, a canister, milk on top, a note) | 1.20, 1.80, 1.29 | 696 + 50 |
+| `counter` (two drawers, two doors, top at 0.63) | 1.25, 0.63, 1.28 | 478 + 50 |
+| `counter_sink` (chrome sink, gooseneck tap) | 1.25, 0.95, 1.28 | 732 + 50 |
+| `counter_sink_splash` (+ a milk-tile splash) | 1.25, 1.05, 1.28 | 840 + 50 |
+| `counter_rack` (a dish rack of plates) | 1.25, 0.90, 1.28 | 890 + 50 |
+| `counter_pot` (a stock pot) | 1.25, 1.00, 1.28 | 896 + 50 |
+| `counter_mixer` (a cherry stand mixer, canisters) | 1.25, 1.02, 1.28 | 1040 + 50 |
+| `counter_board` (a cutting board, knife, tomatoes, lettuce, jars) | 1.25, 0.86, 1.28 | 940 + 50 |
+| `wall_cabinet` (mint doors, a light strip under it) | 1.22, 1.02, 0.47 | 288 |
+| `shelf`, `shelf_deco` (kitchen roll, jars; + books, herbs) | 1.20, 0.54, 0.30 | 456, 774 |
+| `prep_table`, `prep_table_deco` (steel, a butcher block) | 1.91, 0.67 / 0.86, 1.27 | 396, 962 + 60 |
+| `crate_tomatoes`, `_lettuce`, `_onions`, `_potatoes` | 0.64, 0.37 to 0.41, 0.64 | 454 to 524 + 50 |
+| `station_burger` (griddle, guards, cloche; food at 0.70) | 1.29, 0.86, 1.27 | 732 + 60 |
+| `station_hotdog` (rollers between cherry cheeks; 0.79) | 1.29, 0.85, 1.27 | 932 + 60 |
+| `station_doner` (layered cone, ink heater with glowing bars; 0.63) | 1.29, 1.50, 1.27 | 856 + 60 |
+| `station_pizza` (cherry dome, cream arch, flue, peel; 0.65) | 1.29, 1.55, 1.27 | 936 + 60 |
+| `station_noodle` (wok burner, flame ring, swing tap, sauces; 0.77) | 1.29, 1.13, 1.27 | 934 + 60 |
+| `station_fish` (fryer of golden oil, two baskets, tray; 0.66) | 1.29, 1.01, 1.27 | 654 + 60 |
+| `station_sushi` (open steel table, ink lacquer top, rice tub; 0.665) | 1.22, 0.82, 1.22 | 628 + 60 |
+| `station_icecream` (mint chest of six tubs, cone shelf; 0.86) | 1.24, 0.86, 1.24 | 850 + 60 |
+
+The station bases are cream cabinets with a steel top at 0.63 m and a door on the side the camera sees. Behind the
+pass (its top at 0.77 m) the camera sees only their tops, their +x side and what stands up over the pass, so each
+station is told apart by its top: the burger's ink griddle, the hot dog's cherry roller cheeks, the doner's cone, the
+pizza's cherry dome, the wok's flame ring and tap, the fryer's golden oil, the sushi bar's dark top, the ice-cream
+tubs. `tools/blender/diner_check.py --kit kitchen` checks the back row against its 1.26 m module and the wall, the
+counters' cherry top at 0.63 m, the fridges' 1.575 m, the wall pieces' extras, the prep table's and the crates'
+footprints, each station within 1.33 x 1.29 m (clear of its neighbours and the pass) and its post's line clear of the
+model.
+
+### Checks to repeat after every step
+
+- Today's look is unchanged: the old look in the worktree against `git archive origin/main`, people and plates
+  hidden and the clock stopped, differs in 0 pixels (full view, dining hall, kitchen, night, low tier, phone).
+- Cost in the full view, toy against today's look. Medium tier: 737 draw calls against 1075, 195k triangles
+  against 145k, 14 shader programs (14 with or without the kitchen kit). Low tier: 450 against 606, 101k against
+  72k. The kitchen alone (level 3, five stations), medium: 51 draws and 34k triangles against today's 97 and 46k; low:
+  32 and 18k against 52 and 23k (before the kitchen kit the toy look's kitchen was today's: 783 draws, 206k
+  triangles in all). The triangles come from the walls (about 29k) and the kits; the dining hall's pieces are not
+  instanced yet.
+
+### Open points
+
+- Seated diners hide most of a chair: the chibi figures are large next to the furniture. The chair tiers tell
+  apart by colour and back height, but mostly on empty chairs. To settle when the characters get their turn.
+- The pendant lamps still read as lollipops from this camera, and their shades are a loud yellow by day.
+- Ink floor tiles read slightly navy, and contact shading barely shows on them. Chrome is pale on its key side.
+- At night, mint outside the lamps' reach shifts to teal-blue.
+- The target painting is warmer than the game at midday (it is a golden-hour picture). More warmth is a matter of
+  `RIG.haze`, `RIG.key` and `TOY_GRADE`, at some cost to palette accuracy.
+- Three of the four plant spots in the dining hall are hidden behind walls (in today's look too).
+- Rebuilding a room leaks a few of today's resources in other rooms (parasol textures, sphere geometries, signs):
+  as on main, left alone (the kitchen's dish pictures no longer, under the flag).
+- Kitchen: the back counters keep today's 1.26 m depth, so the cherry tops are large red areas (the target's counters
+  are shallower); the stations' bodies hide behind the pass and only their tops tell them apart; the food on them,
+  the dish pictures and their posts are still today's (the food kit's wooden boards read orange); the ice-cream bar
+  has no glass (the kit material is opaque, a glass lid would hide the tubs); the wall cabinets' light strip and the
+  doner's and pizza oven's glow barely show at night. The bay's shelf over its new counter is still today's piece.
+- The kitchen goes up to level 5 in the game (`MAXLV`); its furniture at 5 is level 4's.
+
+### Roll-out order
+
+Cashier and entrance (the cashier's counter is still today's orange kitchen counter, the bay's shelf too), office,
+staff room, terrace; then the surroundings (neighbours, street, trees), the characters, the interface art. The
+kitchen's food and dish pictures go with the characters' and the interface's turn.

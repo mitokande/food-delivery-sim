@@ -27,9 +27,21 @@ const GRADE = `vec3 CustomToneMapping( vec3 color ) {
   return pow( s, vec3( 2.2 ) );
 }`;
 
-export function installGrade(renderer) {
+// `opts` (only Ferdi's toy look passes them): { sat: the saturation boost, toe: false to leave the darks' colour (the
+// toe and a 1.24 boost turn a saturated palette into pure hues and ink into black), curve: the S-curve's strength
+// (0.22; it deepens saturated colours too), knee: where the shoulder starts (0.76; higher keeps a lit cream cream
+// instead of pressing it towards its base) }. Without, the grade is unchanged.
+export function installGrade(renderer, opts) {
   const ch = THREE.ShaderChunk;
-  if (!ch.tonemapping_pars_fragment.includes('Desaturation = 0.12')) ch.tonemapping_pars_fragment = ch.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', GRADE);
+  let grade = GRADE;
+  if (opts) {
+    const f = (v) => (+v).toFixed(3);
+    grade = grade.replace('color, 1.24 )', `color, ${f(opts.sat)} )`);
+    if (opts.toe === false) grade = grade.replace('  color -= offset;\n', '');
+    if (opts.curve != null) grade = grade.replace('3.0 - 2.0 * s ), 0.22 )', `3.0 - 2.0 * s ), ${f(opts.curve)} )`);
+    if (opts.knee != null) grade = grade.replace('0.8 - 0.04;', `${f(opts.knee)};`);
+  }
+  if (!ch.tonemapping_pars_fragment.includes('Desaturation = 0.12')) ch.tonemapping_pars_fragment = ch.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', grade);
   renderer.toneMapping = THREE.CustomToneMapping;
   renderer.toneMappingExposure = 1.0;
 }

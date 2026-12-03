@@ -14,6 +14,7 @@ import * as Q from './quests.js';
 import * as St from './store.js';
 import { createUI } from './ui.js';
 import { createWorld } from './world.js';
+import { TOY, TOY_GRADE } from './toy.js';
 
 window.__started = true;
 const q = new URLSearchParams(location.search);
@@ -42,7 +43,7 @@ const gone = q.has('away') ? +q.get('away') || 0 : !fresh && G.at ? Math.max(0, 
 const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-installGrade(renderer);
+installGrade(renderer, TOY ? TOY_GRADE : undefined); // (the toy look keeps its palette's colours: toy.js)
 makeEnvironment(renderer);
 function quality() {
   const qv = G.settings.quality === 'auto' ? (isTouch ? 'medium' : 'high') : G.settings.quality;

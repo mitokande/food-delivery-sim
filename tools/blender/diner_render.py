@@ -1,0 +1,408 @@
+"""Render cells for a toy-look kit's contact sheet (Blender 5.3 headless, EEVEE), seen from the game's camera.
+
+    blender -b --factory-startup -P tools/blender/diner_render.py -- --glb assets/models/diner.glb --out DIR
+            [--kit diner|kitchen] [--only table_round,chair_diner_1] [--sets] [--res 420] [--samples 16]
+
+The camera is Ferdi's: orthographic, from the +x +z corner (glTF), 0.76 rad down.  One warm key light from the upper
+left of the screen (the design doc's light rig: key at (-15, 30, 21) glTF from the target, a weak cool fill from
+the right, cream sky / lilac ground ambient) over the dining hall's 1 m ink-and-cream checker.  Shading follows the
+runtime contract: base colour = COLOR_0.rgb, the occlusion in COLOR_0.a tints towards lilac, the material id in
+TEXCOORD_0.u picks the surface (gloss, chrome, lamp glass, cloth, foliage); `toy_shadow` cards blend ink-lilac by
+their alpha.
+  per model:  DIR/cell-<name>.png      enlarged (fitted to the cell)
+              DIR/true-<name>.png      at 45 px per metre (a phone's view of the hall)
+  --sets:     DIR/set-<tier>.png       a table with its setting and two chairs of each tier, chibi stand-ins seated
+              DIR/hall.png             a corner of the hall: tables, chairs, plants, the lamp, the station
+  --kit kitchen (assets/models/kitchen.glb): the kitchen's tile floor, the wall pieces on a stub of the back wall;
+  --sets renders DIR/hall.png as the kitchen at level 3 with all eight stations, laid out as world.js lays it out.
+"""
+import bpy, math, os, sys
+from mathutils import Vector, Matrix
+from bpy_extras.object_utils import world_to_camera_view
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+def _arg(name, default=None):
+    return argv[argv.index(name) + 1] if name in argv else default
+GLB = os.path.abspath(_arg('--glb', os.path.join(ROOT, 'assets', 'models', 'diner.glb')))
+OUTD = os.path.abspath(_arg('--out', '/tmp/fds-diner'))
+ONLY = [s for s in (_arg('--only', '') or '').split(',') if s]
+RES = int(_arg('--res', '420'))
+SAMPLES = int(_arg('--samples', '16'))
+SETS = '--sets' in argv
+KITNAME = _arg('--kit', 'diner')
+AO = '--ao' in argv        # debug: show the baked occlusion (COLOR_0.a) alone, unlit
+TRUE_PXM = 45.0
+os.makedirs(OUTD, exist_ok=True)
+
+V = Vector
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+bpy.ops.import_scene.gltf(filepath=GLB)
+roots = {o.name: o for o in bpy.data.objects if o.parent is None and o.type == 'MESH'}
+for o in roots.values():
+    o.rotation_mode = 'XYZ'      # (the importer leaves quaternions; the staging below turns by euler angles)
+
+def lin(h):
+    h = h.lstrip('#')
+    c = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c) + (1.0,)
+
+# ---------------------------------------------------------------- runtime-like materials
+def kit_preview():
+    m = bpy.data.materials.new('toy_preview')
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    b = N['Principled BSDF']
+    at = N.new('ShaderNodeAttribute')
+    at.attribute_name = 'Color'
+    # occlusion: rgb * mix(lilac, 1, a)
+    mixc = N.new('ShaderNodeMix'); mixc.data_type = 'RGBA'
+    mixc.inputs['A'].default_value = (0.55, 0.5, 0.72, 1.0)
+    mixc.inputs['B'].default_value = (1, 1, 1, 1)
+    L.new(at.outputs['Alpha'], mixc.inputs['Factor'])
+    mul = N.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'
+    mul.inputs['Factor'].default_value = 1.0
+    L.new(at.outputs['Color'], mul.inputs['A'])
+    L.new(mixc.outputs['Result'], mul.inputs['B'])
+    L.new(mul.outputs['Result'], b.inputs['Base Color'])
+    # material id from uv.x
+    uv = N.new('ShaderNodeUVMap')
+    sep = N.new('ShaderNodeSeparateXYZ')
+    L.new(uv.outputs['UV'], sep.inputs[0])
+    m16 = N.new('ShaderNodeMath'); m16.operation = 'MULTIPLY'; m16.inputs[1].default_value = 16.0
+    L.new(sep.outputs['X'], m16.inputs[0])
+    fl = N.new('ShaderNodeMath'); fl.operation = 'FLOOR'
+    L.new(m16.outputs[0], fl.inputs[0])
+    def is_id(k):
+        c = N.new('ShaderNodeMath'); c.operation = 'COMPARE'
+        c.inputs[1].default_value = float(k); c.inputs[2].default_value = 0.1
+        L.new(fl.outputs[0], c.inputs[0])
+        return c.outputs[0]
+    def comb(base, terms):
+        node = N.new('ShaderNodeValue'); node.outputs[0].default_value = base
+        out = node.outputs[0]
+        for sock, k in terms:
+            mm = N.new('ShaderNodeMath'); mm.operation = 'MULTIPLY_ADD'
+            L.new(sock, mm.inputs[0]); mm.inputs[1].default_value = k; L.new(out, mm.inputs[2])
+            out = mm.outputs[0]
+        return out
+    gloss, glass, lamp, chrome, leaf, cloth = is_id(1), is_id(2), is_id(3), is_id(5), is_id(7), is_id(9)
+    L.new(comb(0.85, [(gloss, -0.5), (glass, -0.7), (lamp, -0.5), (chrome, -0.55), (cloth, 0.1)]), b.inputs['Roughness'])
+    L.new(comb(0.0, [(chrome, 0.55)]), b.inputs['Metallic'])
+    L.new(comb(0.0, [(cloth, 0.8)]), b.inputs['Sheen Weight'])
+    L.new(mul.outputs['Result'], b.inputs['Emission Color'])
+    L.new(comb(0.0, [(lamp, 0.6)]), b.inputs['Emission Strength'])
+    b.inputs['Specular IOR Level'].default_value = 0.4
+    return m
+
+def shadow_preview():
+    m = bpy.data.materials.new('toy_shadow_preview')
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    for n in list(N):
+        if n.type != 'OUTPUT_MATERIAL':
+            N.remove(n)
+    at = N.new('ShaderNodeAttribute'); at.attribute_name = 'Color'
+    tr = N.new('ShaderNodeBsdfTransparent')
+    em = N.new('ShaderNodeEmission'); em.inputs['Color'].default_value = lin('#3b3560'); em.inputs['Strength'].default_value = 1.0
+    mx = N.new('ShaderNodeMixShader')
+    L.new(at.outputs['Alpha'], mx.inputs['Fac'])
+    L.new(tr.outputs[0], mx.inputs[1]); L.new(em.outputs[0], mx.inputs[2])
+    L.new(mx.outputs[0], N['Material Output'].inputs['Surface'])
+    try:
+        m.surface_render_method = 'BLENDED'
+    except Exception:
+        pass
+    return m
+
+def ao_preview():
+    m = bpy.data.materials.new('ao_preview')
+    m.use_nodes = True
+    nt = m.node_tree
+    N, L = nt.nodes, nt.links
+    at = N.new('ShaderNodeAttribute'); at.attribute_name = 'Color'
+    em = N.new('ShaderNodeEmission')
+    pw = N.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 2.2   # shown as is on screen
+    L.new(at.outputs['Alpha'], pw.inputs[0])
+    L.new(pw.outputs[0], em.inputs['Color'])
+    L.new(em.outputs[0], N['Material Output'].inputs['Surface'])
+    return m
+
+KIT, SHADOW = (ao_preview() if AO else kit_preview()), shadow_preview()
+for o in roots.values():
+    slots = [s.material.name if s.material else '' for s in o.material_slots]
+    for i, n in enumerate(slots):
+        o.material_slots[i].material = SHADOW if n.startswith('toy_shadow') else KIT
+
+def mk_mat(name, hexcol, rough=0.85):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = lin(hexcol)
+    b.inputs['Roughness'].default_value = rough
+    return m
+
+# ---------------------------------------------------------------- look: light rig, floor, camera
+sc.render.engine = 'BLENDER_EEVEE'
+try:
+    sc.eevee.taa_render_samples = SAMPLES
+except Exception:
+    pass
+for attr, val in (('use_shadows', True), ('shadow_ray_count', 2), ('shadow_step_count', 8), ('use_raytracing', False)):
+    try:
+        setattr(sc.eevee, attr, val)
+    except Exception:
+        pass
+sc.view_settings.view_transform = 'Standard'
+sc.view_settings.look = 'None'
+world = bpy.data.worlds.new('w')
+sc.world = world
+world.use_nodes = True
+wn, wl = world.node_tree.nodes, world.node_tree.links
+tc = wn.new('ShaderNodeTexCoord')
+sep = wn.new('ShaderNodeSeparateXYZ')
+wl.new(tc.outputs['Generated'], sep.inputs[0])
+ramp = wn.new('ShaderNodeValToRGB')
+wl.new(sep.outputs['Z'], ramp.inputs['Fac'])
+ramp.color_ramp.elements[0].position = 0.35
+ramp.color_ramp.elements[0].color = lin('#b9b0e2')     # lilac ground
+ramp.color_ramp.elements[1].position = 0.65
+ramp.color_ramp.elements[1].color = lin('#fff4e2')     # cream sky
+wl.new(ramp.outputs['Color'], wn['Background'].inputs['Color'])
+wn['Background'].inputs['Strength'].default_value = 1.1
+
+def sun(name, col, energy, frm, angle=8.0):
+    d = bpy.data.lights.new(name, 'SUN')
+    d.energy = energy
+    d.color = lin(col)[:3]
+    d.angle = math.radians(angle)
+    o = bpy.data.objects.new(name, d)
+    sc.collection.objects.link(o)
+    o.rotation_euler = V(frm).normalized().to_track_quat('Z', 'Y').to_euler()
+    return o
+gltf = lambda x, y, z: (x, -z, y)
+key = sun('key', '#ffdfae', 3.2, gltf(-15, 30, 21), 10.0)
+# the fill comes from the camera's right: glTF (+x, -z) side, low
+fill = sun('fill', '#cfd6ff', 0.6, gltf(20, 12, -20), 30.0)
+fill.data.use_shadow = False
+
+# the dining hall floor: 1 m checker of ink and cream (the terrazzo's two colours); the kitchen's: 0.5 m tiles, milk on
+# cream (its baked tiles' white and grout, softened)
+bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, 0))
+floor = bpy.context.active_object
+fm = bpy.data.materials.new('checker')
+fm.use_nodes = True
+fn, fl_ = fm.node_tree.nodes, fm.node_tree.links
+ck = fn.new('ShaderNodeTexChecker')
+ck.inputs['Scale'].default_value = 80.0 if KITNAME == 'kitchen' else 40.0
+ck.inputs['Color1'].default_value = lin('#f3e6cf')
+ck.inputs['Color2'].default_value = lin('#fbf6ea' if KITNAME == 'kitchen' else '#4a4856')
+tco = fn.new('ShaderNodeTexCoord')
+fl_.new(tco.outputs['UV'], ck.inputs['Vector'])
+fl_.new(ck.outputs['Color'], fn['Principled BSDF'].inputs['Base Color'])
+fn['Principled BSDF'].inputs['Roughness'].default_value = 0.8
+if AO:     # unlit cream floor: only the cards darken it
+    for n in list(fn):
+        if n.type != 'OUTPUT_MATERIAL':
+            fn.remove(n)
+    e = fn.new('ShaderNodeEmission'); e.inputs['Color'].default_value = lin('#f3e6cf')
+    fl_.new(e.outputs[0], fn['Material Output'].inputs['Surface'])
+floor.data.materials.append(fm)
+floor.location = (0.5, 0.5, 0)        # tile corners off the origin so a model sits across tiles
+
+# chibi stand-in (1.6 m, big head), seated or standing
+def chibi(x, y, rz, seated=True):
+    """(rz: the way it faces; 0 = -y, Blender's front)"""
+    m = mk_mat('chibi', '#a7a3c9', 0.6)
+    z0 = 0.33 if seated else 0.0
+    R = Matrix.Rotation(rz, 4, 'Z')
+    at = lambda px, py, pz: V((x, y, 0)) + (R @ V((px, py, pz)))
+    parts = []
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.36, location=at(0, 0, z0 + (0.72 if seated else 1.22)))
+    parts.append(bpy.context.active_object)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.2, depth=0.42, location=at(0, 0.02, z0 + (0.24 if seated else 0.66)))
+    parts.append(bpy.context.active_object)
+    if seated:
+        bpy.ops.mesh.primitive_cube_add(size=1, location=at(0, -0.14, z0 + 0.04))
+        th = bpy.context.active_object
+        th.scale = (0.32, 0.3, 0.12)
+        th.rotation_euler = (0, 0, rz)
+        parts.append(th)
+    else:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.16, depth=0.45, location=at(0, 0, 0.225))
+        parts.append(bpy.context.active_object)
+    for p in parts:
+        p.data.materials.append(m)
+        for pg in p.data.polygons:
+            pg.use_smooth = True
+    bpy.ops.object.select_all(action='DESELECT')
+    for p in parts:
+        p.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    return bpy.context.active_object
+
+cam_d = bpy.data.cameras.new('cam')
+cam_d.type = 'ORTHO'
+cam_d.clip_start = 0.05
+cam_d.clip_end = 200
+cam = bpy.data.objects.new('cam', cam_d)
+sc.collection.objects.link(cam)
+sc.camera = cam
+VIEW = V(gltf(math.sin(math.pi / 4) * math.cos(0.76), math.sin(0.76), math.cos(math.pi / 4) * math.cos(0.76)))
+sc.render.film_transparent = False
+sc.render.image_settings.file_format = 'PNG'
+
+def aim(tgt, scale):
+    cam.location = V(tgt) + VIEW * 30
+    cam.rotation_euler = (-VIEW).to_track_quat('-Z', 'Y').to_euler()
+    cam_d.ortho_scale = scale
+    cam_d.shift_x = cam_d.shift_y = 0.0
+    bpy.context.view_layer.update()
+
+def corners(objs):
+    return [o.matrix_world @ V(c) for o in objs for c in o.bound_box]
+
+def fit(objs, margin=0.86, res=None):
+    if res:
+        sc.render.resolution_x, sc.render.resolution_y = res
+    bpy.context.view_layer.update()
+    pts = corners(objs)
+    tgt = sum(pts, V()) / len(pts)
+    aim(tgt, 4.0)
+    for _ in range(4):
+        co = [world_to_camera_view(sc, cam, p) for p in pts]
+        xs, ys = [c.x for c in co], [c.y for c in co]
+        ext = max(max(xs) - min(xs), max(ys) - min(ys))
+        cam_d.shift_x += ((max(xs) + min(xs)) / 2 - 0.5)
+        cam_d.shift_y += ((max(ys) + min(ys)) / 2 - 0.5)
+        cam_d.ortho_scale *= ext / margin
+        bpy.context.view_layer.update()
+
+def copy(name, x=0.0, y=0.0, z=0.0, rz=0.0):
+    o = roots[name].copy()
+    o.location = (x, y, z)
+    o.rotation_euler = (0, 0, rz)
+    sc.collection.objects.link(o)
+    o.hide_render = False
+    return o
+
+def render(path, res_x, res_y=None):
+    sc.render.resolution_x = res_x
+    sc.render.resolution_y = res_y or res_x
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+def staged(name):
+    """the model as the game stands it: chairs turned to face +x (the left chair of a table), the lamp hung at
+    2.9 m, pictures on a wall stub, the setting on a table."""
+    extra = []
+    o = roots[name]
+    if name.startswith('chair'):
+        o.rotation_euler = (0, 0, math.pi / 2)
+    if name == 'pendant_lamp':
+        o.location = (0, 0, 2.2)
+    if name.startswith('picture'):
+        o.location = (0, 0, 1.1)
+        o.rotation_euler = (0, 0, math.pi / 2)      # on a wall along y, facing +x (like the hall's left wall)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.15, 0, 0.75))
+        w = bpy.context.active_object
+        w.scale = (0.3, 1.6, 1.5)
+        w.data.materials.append(mk_mat('wall', '#f3e6cf'))
+        extra.append(w)
+    if name == 'table_setting':
+        t = copy('table_round')
+        o.location = (0, 0, 0.55)
+        extra.append(t)
+    if KITNAME == 'kitchen' and name.startswith(('wall_', 'shelf')):    # on a stub of the back wall, its bottom at 1.32 m
+        o.location = (0, 0, 1.32 - o.get('bottom', o.get('board', 0.0)))
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.15, 1.35))
+        w = bpy.context.active_object
+        w.scale = (1.8, 0.3, 2.7)
+        w.data.materials.append(mk_mat('wall', '#f3e6cf'))
+        extra.append(w)
+    return o, extra
+
+for o in roots.values():
+    o.hide_render = True
+
+if not SETS:
+    names = [n for n in roots if not ONLY or n in ONLY]
+    for name in names:
+        o, extra = staged(name)
+        o.hide_render = False
+        fit([o], 0.7 if name == 'table_setting' else 0.86, (RES, RES))
+        render(os.path.join(OUTD, f'cell-{name}.png'), RES)
+        # the same at a phone's 45 px per metre, centred on the model
+        pts = corners([o])
+        aim(sum(pts, V()) / len(pts), 96 / TRUE_PXM)
+        render(os.path.join(OUTD, f'true-{name}.png'), 96)
+        o.hide_render = True
+        for e in extra:
+            bpy.data.objects.remove(e, do_unlink=True)
+        print('CELL', name)
+elif KITNAME == 'kitchen':
+    # the kitchen at level 3 with every station, as world.js places it (game x, z -> Blender x, -z): the back row 0.78 m
+    # out from the back wall, the wall pieces' bottoms at 1.32 m, the stations along the pass at z = 7, cooks behind them
+    at = lambda name, x, z, y=0.0, rz=0.0: copy(name, x, -z, y, rz)
+    for name, x in (('fridge_3', 20.15), ('fridge_1', 18.85), ('counter_mixer', 17.55), ('counter_sink_splash', 16.29),
+                    ('counter_board', 15.03), ('counter_rack', 13.77), ('counter_pot', 12.51)):
+        at(name, x, 0.78)
+    at('shelf_deco', 15.6, 0.153, 1.32 - roots['shelf_deco'].get('board', 0.0))
+    for x in (12.51, 13.77):
+        at('wall_cabinet', x, 0.153, 1.32 - roots['wall_cabinet'].get('bottom', 0.0))
+    for k, name in enumerate(('crate_tomatoes', 'crate_lettuce', 'crate_onions', 'crate_potatoes')):
+        at(name, 7.75 + (k % 2) * 0.72, 0.55 + (k // 2) * 0.72, 0.0, (0.05, -0.04, -0.03, 0.06)[k])
+    at('prep_table_deco', 9.6, 3.15)
+    for i, d in enumerate(('burger', 'hotdog', 'doner', 'pizza', 'noodle', 'fish', 'sushi', 'icecream')):
+        at(f'station_{d}', 19.0 - i * 1.55, 7.0)
+        if i % 2 == 0:
+            chibi(19.0 - i * 1.55, -5.95, 0.0, seated=False)
+    for loc, dims, col in (((14.0, 0.0, 1.35), (14.3, 0.3, 2.7), '#f3e6cf'), ((6.85, -4.0, 0.75), (0.3, 8.3, 1.5), '#f3e6cf'),
+                           ((13.45, -8.0, 0.385), (12.9, 0.62, 0.77), '#c8312f')):     # back wall, left wall, the pass
+        bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+        w = bpy.context.active_object
+        w.scale = dims
+        w.data.materials.append(mk_mat('wall', col))
+    aim((14.6, -3.8, 0.5), 16.0)
+    render(os.path.join(OUTD, 'hall.png'), 1000, 760)
+    render(os.path.join(OUTD, 'hall-true.png'), round(16.0 * TRUE_PXM), round(16.0 * TRUE_PXM * 0.76))
+    print('HALL')
+else:
+    # one table per tier: the table at the origin, chairs 0.72 m either side facing it, sitters 0.06 m back
+    made = []
+    for tier in (1, 2, 3, 4):
+        for o in made:
+            bpy.data.objects.remove(o, do_unlink=True)
+        made = [copy('table_round'), copy('table_setting', z=0.55),
+                copy(f'chair_diner_{tier}', -0.72, 0, 0, math.pi / 2), copy(f'chair_diner_{tier}', 0.72, 0, 0, -math.pi / 2)]
+        made.append(chibi(-0.78, 0, math.pi / 2))
+        made.append(chibi(0.78, 0, -math.pi / 2))
+        aim((0, 0, 0.62), 3.0)
+        render(os.path.join(OUTD, f'set-{tier}.png'), 520, 440)
+        render(os.path.join(OUTD, f'set-true-{tier}.png'), round(3.0 * TRUE_PXM), round(3.0 * TRUE_PXM * 440 / 520))
+        print('SET', tier)
+    for o in made:
+        bpy.data.objects.remove(o, do_unlink=True)
+    # a corner of the hall (glTF x to the right, z towards the street = Blender -y)
+    for i, (x, z) in enumerate(((0, 0), (2.8, 0), (0, 2.3), (2.8, 2.3))):
+        tier = 1 + i
+        copy('table_round', x, -z)
+        copy('table_setting', x, -z, 0.55)
+        copy(f'chair_diner_{tier}', x - 0.72, -z, 0, math.pi / 2)
+        copy(f'chair_diner_{tier}', x + 0.72, -z, 0, -math.pi / 2)
+        if i % 2 == 0:
+            chibi(x - 0.78, -z, math.pi / 2)
+    chibi(1.4, -1.2, 0.6, seated=False)
+    copy('plant_pot', -1.4, 0.5)
+    copy('plant_pot_flowers', 4.2, 0.5)
+    copy('waiter_station', 1.4, 0.75)
+    copy('pendant_lamp', 1.4, -1.15, 2.9)
+    aim((1.4, -1.1, 0.4), 6.4)
+    render(os.path.join(OUTD, 'hall.png'), 1000, 760)
+    render(os.path.join(OUTD, 'hall-true.png'), round(6.4 * TRUE_PXM), round(6.4 * TRUE_PXM * 0.76))
+    print('HALL')
