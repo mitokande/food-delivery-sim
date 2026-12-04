@@ -1,11 +1,12 @@
 """Compose a toy-look kit's contact sheet from diner_render.py's cells (plain python3 + Pillow).
 
-    python3 tools/blender/diner_sheet.py --raw DIR [--out DIR/diner-sheet.png] [--kit diner|kitchen]
+    python3 tools/blender/diner_sheet.py --raw DIR [--out DIR/diner-sheet.png] [--kit diner|kitchen|front]
 
 Each model enlarged from the game's camera, with an inset of the same render at a phone's 45 px per metre; then a
 table of each comfort tier with seated chibi stand-ins, and a corner of the hall (enlarged and at 45 px per metre).
 Labels: triangles of the model + of its contact-shadow card, size in glTF axes (x, y up, z).
-The kitchen kit (--kit kitchen): its models in the order the build lists them, then the kitchen at level 3.
+The kitchen kit (--kit kitchen): its models in the order the build lists them, then the kitchen at level 3; the
+front kit (--kit front) the same, then the cashier and the entrance at their top levels.
 """
 import os, sys, json
 from PIL import Image, ImageDraw, ImageFont
@@ -47,7 +48,7 @@ def inset(sheet, d, path, x, y, tag='45 px/m'):
     d.text((x - im.width + 3, y - im.height - 14), tag, font=f, fill=INK)
 
 stats = json.load(open(os.path.join(RAW, 'stats.json'))) if os.path.exists(os.path.join(RAW, 'stats.json')) else {}
-if KIT == 'kitchen':
+if KIT in ('kitchen', 'front'):
     ORDER = list(stats.keys())
 names = [n for n in ORDER if os.path.exists(os.path.join(CELLS, f'cell-{n}.png'))]
 rows = (len(names) + COLS - 1) // COLS
@@ -61,8 +62,10 @@ H = HEAD + rows * (CH + PAD) + 30 + ((len(sets) + 1) // 2) * (SH + PAD) + (HH + 
 W = COLS * (CW + PAD) + PAD
 sheet = Image.new('RGB', (W, H), BG)
 d = ImageDraw.Draw(sheet)
-d.text((PAD + 8, 12), "Ferdi's toy diner - kitchen kit  (assets/models/kitchen.glb, tools/blender/kitchen.py)" if KIT == 'kitchen'
-       else "Ferdi's toy diner - dining-hall kit  (assets/models/diner.glb, tools/blender/diner.py)", font=font(20), fill=INK)
+TITLE = {'kitchen': "Ferdi's toy diner - kitchen kit  (assets/models/kitchen.glb, tools/blender/kitchen.py)",
+         'front': "Ferdi's toy diner - front-of-house kit  (assets/models/front.glb, tools/blender/front.py)"}
+d.text((PAD + 8, 12), TITLE.get(KIT, "Ferdi's toy diner - dining-hall kit  (assets/models/diner.glb, tools/blender/diner.py)"),
+       font=font(20), fill=INK)
 d.text((PAD + 8, 38), "game camera (ortho, from +x +z, 0.76 rad down), key light from the upper left, runtime-like shading: "
        "COLOR_0 rgb, occlusion (alpha) tinted lilac, ids from uv.x; contact cards blended", font=font(12, False), fill=INK)
 for i, n in enumerate(names):
@@ -90,8 +93,11 @@ for k, t in enumerate(sets):
     inset(sheet, d, os.path.join(CELLS, f'set-true-{t}.png'), x + SW - 4, y + SH - 4)
 if HH:
     y = y0 + ((len(sets) + 1) // 2) * (SH + PAD) + 8
-    d.text((PAD + 8, y), 'the kitchen at level 3 with all eight stations, laid out as the game lays it out (chibi stand-ins at '
-           'four stations)' if KIT == 'kitchen' else 'a corner of the hall', font=font(13), fill=INK)
+    d.text((PAD + 8, y), {'kitchen': 'the kitchen at level 3 with all eight stations, laid out as the game lays it out (chibi '
+                                     'stand-ins at four stations)',
+                          'front': 'the cashier (level 3, three registers) and the entrance (top level, five benches), laid '
+                                   'out as the game lays them out (chibi stand-ins)'}.get(KIT, 'a corner of the hall'),
+           font=font(13), fill=INK)
     im = Image.open(hall).convert('RGB').resize((HW, HH), Image.LANCZOS)
     sheet.paste(im, (PAD, y + 22))
     inset(sheet, d, os.path.join(CELLS, 'hall-true.png'), PAD + HW - 4, y + 22 + HH - 4)

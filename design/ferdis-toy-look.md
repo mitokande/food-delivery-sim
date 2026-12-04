@@ -1,9 +1,9 @@
 # Ferdi's: the "toy diner" look
 
 The art direction for Ferdi's (`idle4.html`), tried next to today's look behind `?look=toy`.
-Status (2026-12-03): the light, the material, the walls, every floor, the dining hall's furniture and the kitchen's
-furniture and appliances are built (see "As built" at the end). The other rooms' furniture, the surroundings, the
-characters and the interface art still come from today's kits.
+Status (2026-12-03): the light, the material, the walls, every floor, the dining hall's furniture, the kitchen's
+furniture and appliances and the furniture of the entrance and the cashier are built (see "As built" at the end). The
+other rooms' furniture, the surroundings, the characters and the interface art still come from today's kits.
 Today's look is Kenney and KayKit kit models at three scales, flat canvas floors, a sun that sits behind the camera
 and painted interface art on top: it reads as an asset-kit prototype. The toy look replaces it with one hand-made
 miniature: a 1950s family diner built like a soft vinyl toy set, with our own models, surfaces, light and shader.
@@ -160,6 +160,20 @@ In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY`
   fish, sushi, icecream. A station's front (+Z) is the pass side (the side the camera and the guests see; the cook
   works from -Z) and it is placed unturned; its extras `top` (the height its dish's food stands at) and `post` (the
   foot of the post with the dish's picture), in glTF axes.
+- The third set, for the entrance and the cashier (`assets/models/front.glb`, built by `tools/blender/front.py`, which
+  imports `diner.py`'s and `kitchen.py`'s code the same way), at today's footprints and work heights: `bench`,
+  `bench_cushions` (the booth bench for two waiting guests and its level-3 variant; seat tops at 0.27 m, the sitters
+  0.4 m either side of the middle, their spots 0.05 m behind it, facing +Z), `host_stand`, `host_stand_3` (top at
+  0.85 m, front +Z to the street), `rug`, `rug_stripes` (flat, 7 mm, no card), `menu_stand`, `menu_board` (on the
+  wall, origin at the back centre), `plant_flowers_pink`, `_yellow`, `_white`, `_red`, `_blue` (the plain plant is the
+  dining kit's `plant_pot`), `cash_counter`, `cash_counter_3`, `cash_counter_end`, `register`, `condiments`,
+  `cake_case`, `cake`, `cake_birthday`, `cake_dome`, `queue_post`, `queue_post_3`.
+  The cash counter's three models are modules of one run, 1.35 m long and 0.9 m deep (the milk top at 0.62 m): their
+  origin is the middle of their slot (extras `run`: the slot's x range), not of what touches the floor, so they butt
+  on each other; their contact cards run along the front and the back, are open at the module's ends and under the
+  counter, and are baked with the neighbours in place, so the run's shadow has no seams. `cake_case` carries the extra
+  `plate` (the height of its cake stand's top, where the cakes and the dome stand). `cake_dome` is glass (id 2) and
+  has no card: the game draws it with a see-through material of its own (the kit material is opaque).
 - Under each model a contact-shadow card: a second primitive or child mesh with a material named `toy_shadow`,
   flat on the floor at y = 0.012, `COLOR_0.rgb` white and `COLOR_0.a` the shadow strength (0 at the rim, at most 0.5
   under the model), baked from the model's own occlusion of the floor. A card is a fan of about 50 triangles: its
@@ -208,8 +222,8 @@ scratch folder named in each task.
 
 ### What the game does under `?look=toy`
 
-- `world.js` loads the kits `diner` and `kitchen`, `surfaces.json`, the floor textures and `toywalls.js` with the
-  other kits, before the first frame. Without the flag none of them is requested; the only extra file is `toy.js`
+- `world.js` loads the kits `diner`, `kitchen` and `front`, `surfaces.json`, the floor textures and `toywalls.js` with
+  the other kits, before the first frame. Without the flag none of them is requested; the only extra file is `toy.js`
   (the gate).
 - Floors: every room and the outside ground use the baked surfaces. Room floors start at the room's front-left
   corner, outside planes at world (0, 0). One texture upload per surface.
@@ -230,10 +244,27 @@ scratch folder named in each task.
   4). The back row never moves or pops, so it is merged into one mesh per material (the body, the cards), once per
   level and cached: two draws for all of it. The stations stay separate (they pop in when built): `station_<dish>`
   with the food kit's props on it at the model's `top` and the dish's picture post at `post`. The courier bay's
-  counter is the kit's `counter`. The dish pictures share one plane and one material per dish (today's code makes
-  new ones at every rebuild of the kitchen, which is every upgrade bought in it).
+  counter is the kit's `counter`, its shelf the kit's `shelf`, hung as in the kitchen (board at 1.32 m). The dish
+  pictures share one plane and one material per dish (today's code makes new ones at every rebuild of the kitchen,
+  which is every upgrade bought in it).
+- Entrance and cashier: the front kit replaces everything today's `FURNISH.entrance` and `FURNISH.cashier` place, at
+  every level and item count, at today's places and footprints (if the kit fails to load, today's pieces are used; the
+  floor plan and the sim are untouched). Entrance: a booth bench where each of today's sofas stands (`bench:N`, popping
+  in when bought; `bench_cushions` from level 3), the host stand (`host_stand_3` from 3), the rug (`rug_stripes` from
+  2), the menu stand by the door, the menu board in the band of the wall facing the terrace (as today: the camera
+  never sees that face), the plants (`plant:N`; flowering from decor 2 in today's five colours as the palette has
+  them: pink → cherry_lt, yellow → mustard, white → milk, red → cherry, purple → mint_lt, `_blue`: the palette has no
+  purple). Cashier: the counter's four modules along z, turned so their front faces the guests (`cash_counter_3`
+  second from the far end from level 3, `cash_counter_end` at the end the camera sees), the registers on it
+  (`reg:N`), `condiments` from level 2, the cake case for the upsell (`cakes`: `cake_case` on its own feet where today's
+  glass box floats at the counter's end, `cake`, `cake_birthday` from 5, `cake_dome` see-through, no shadow), the
+  queue's posts (`queue_post_3` from 3; no rope: the walks into the line cross between the posts), the plant. What
+  never moves or pops (host stand, rug, menus; the counter, condiments, posts and the cashier's plant) is merged per
+  room and level into one mesh per material, as the kitchen's back row. A guest on a waiting bench hides their blob,
+  as on a dining chair (the bench has its own card). Today's flowering plants made new sphere geometries at every
+  rebuild of these rooms (a few hundred over some level changes); under the flag nothing is made per rebuild.
 - Characters, motors and the terrace's table sets carry a `toyBlob()`. A character's blob is hidden while they sit
-  on a kit chair. Today's room-glow planes and lamp pools are hidden: the lamps light the rooms themselves.
+  on a kit chair or a kit bench. Today's room-glow planes and lamp pools are hidden: the lamps light the rooms themselves.
 
 ### The kit as built (`tools/blender/diner_build.sh` rebuilds and checks it, about 3 minutes)
 
@@ -294,16 +325,61 @@ counters' cherry top at 0.63 m, the fridges' 1.575 m, the wall pieces' extras, t
 footprints, each station within 1.33 x 1.29 m (clear of its neighbours and the pass) and its post's line clear of the
 model.
 
+### The front-of-house kit as built (`tools/blender/front_build.sh` rebuilds, checks and renders it, about 4 minutes)
+
+Booth benches with a wooden body and arms, mint vinyl seats and cream vinyl backs under a chrome rail; a cream host
+podium with a mint panel and a wooden top; a mint rug with a cream border and a cherry line; a cash counter swept from
+one cross-section (ink kick, mint front, chrome trim, cream band, chrome edge, milk top: one segment along its length,
+so a module is cheap) with cream stiles where the modules meet and a rounded end; mint registers with a chrome crest;
+chrome posts. Cherry only as accents (badges, buttons, a cushion, knobs, the rug's line, the posts' knobs at level 3).
+7.7k triangles (and 0.85k in cards) for all 24 models, 107 KB. The level variants share their code (the same
+body, more on it).
+
+| model | size x, y, z (m) | triangles + card |
+|---|---|---|
+| `bench` (wooden booth, mint seats, cream backs, chrome rail) | 1.50, 0.93, 0.84 | 702 + 60 |
+| `bench_cushions` (+ buttoned backs, a cherry velvet cushion between the sitters) | 1.50, 0.93, 0.84 | 824 + 60 |
+| `host_stand` (cream podium, mint panel, chrome band, wooden top, the book) | 0.80, 0.88, 0.56 | 448 + 50 |
+| `host_stand_3` (+ a cherry badge, a reading lamp in lamp glass, a bell) | 0.80, 1.17, 0.56 | 616 + 50 |
+| `rug` (mint field, cream border, cherry line, a lighter middle and a medallion) | 2.60, 0.01, 3.60 | 270 |
+| `rug_stripes` (cream stripes across the field) | 2.60, 0.01, 3.60 | 284 |
+| `menu_stand` (A-frame: wood, an ink board, a cherry header, chalk lines) | 0.48, 0.82, 0.37 | 236 + 40 |
+| `menu_board` (wooden frame, ink board, header, lines) | 0.72, 0.50, 0.05 | 166 |
+| `plant_flowers_<colour>` (cream pot, mint rim, a bush, seven blossoms) | 0.48, 0.80, 0.48 | 463 + 50 |
+| `cash_counter` (one module; flat cap at its +x end) | 1.35, 0.62, 0.90 | 126 + 32 |
+| `cash_counter_3` (+ a cherry badge, a chrome bell, a tip jar) | 1.35, 0.78, 0.90 | 270 + 32 |
+| `cash_counter_end` (rounded off at -x) | 1.35, 0.62, 0.90 | 276 + 56 |
+| `register` (cream drawer, mint body sloping to the keys, chrome crest, lit amount) | 0.42, 0.37, 0.38 | 218 + 30 |
+| `condiments` (ketchup, mustard) | 0.08, 0.18, 0.21 | 132 + 30 |
+| `cake_case` (pedestal in the counter's colours, a cake stand on it; plate at 0.71) | 0.66, 0.71, 0.56 | 274 + 50 |
+| `cake`, `cake_birthday` (frosted, a jam stripe; two tiers and two candles) | 0.25, 0.17 / 0.28, 0.26 | 108, 170 + 30 |
+| `cake_dome` (glass bell with a knob) | 0.32, 0.37, 0.34 | 110 |
+| `queue_post`, `queue_post_3` (ink foot; cherry-ringed foot and knob) | 0.20 to 0.22, 0.92 / 0.96 | 66, 74 + 25 |
+
+`tools/blender/diner_check.py --kit front` checks the benches' seats at 0.27 m and their backs behind the sitters, the
+host stand's top at 0.85 m, the rug's 2.6 x 3.6 m and its thinness, the plants within 0.5 m, the counter modules filling
+their slot (flush at both ends, 0.9 m deep, the milk top at 0.62 m) with their cards open only at the ends and under the
+counter, the level-3 module's things clear of the registers' places, the register's, condiments' and cake case's
+footprints, the case's `plate`, the cakes inside the dome at every radius, the dome glass only and without a card.
+`tools/blender/diner_render.py --kit front --sets` renders the cashier at level 3 and the entrance at its top level as
+the game lays them out.
+
 ### Checks to repeat after every step
 
 - Today's look is unchanged: the old look in the worktree against `git archive origin/main`, people and plates
-  hidden and the clock stopped, differs in 0 pixels (full view, dining hall, kitchen, night, low tier, phone).
-- Cost in the full view, toy against today's look. Medium tier: 737 draw calls against 1075, 195k triangles
-  against 145k, 14 shader programs (14 with or without the kitchen kit). Low tier: 450 against 606, 101k against
-  72k. The kitchen alone (level 3, five stations), medium: 51 draws and 34k triangles against today's 97 and 46k; low:
-  32 and 18k against 52 and 23k (before the kitchen kit the toy look's kitchen was today's: 783 draws, 206k
-  triangles in all). The triangles come from the walls (about 29k) and the kits; the dining hall's pieces are not
-  instanced yet.
+  hidden and the clock stopped, differs in 0 pixels (full view, dining hall, kitchen, cashier, entrance, night, low
+  tier, phone). Without the flag none of the toy look's files is requested (`performance` resource entries).
+- Cost in the full view, toy against today's look. Medium tier: 658 draw calls against 1071, 190k triangles
+  against 143k, 14 shader programs (14 before the front kit too: the cake dome shares the windows' glass program).
+  Low tier: 424 against 606, 101k against 72k. The kitchen alone (level 3, five stations), medium: 51 draws and 34k
+  triangles against today's 97 and 46k; low: 32 and 18k against 52 and 23k. The entrance (level 5, five benches, five
+  plants), medium: 34 draws and 15.7k triangles against today's 84 and 19.2k; low: 23 and 7.9k against 40 and 9.0k.
+  The cashier (level 4, two registers, the birthday cake), medium: 18 and 5.7k against 47 and 7.1k; low: 13 and 3.2k
+  against 25 and 3.5k (before the front kit the toy look was at 737 draws and 195k triangles, medium). The same holds
+  at level 3 and with everything bought (level 5, three registers); at levels 1 and 2 the entrance (and the cashier at
+  1) has fewer draws but more triangles than today's few, crude pieces there (level 1, medium: entrance 11 draws and
+  4.9k triangles against 17 and 1.7k, cashier 8 and 3.6k against 28 and 1.8k). The triangles come from the walls
+  (about 29k) and the kits; the dining hall's pieces are not instanced yet.
 
 ### Open points
 
@@ -321,11 +397,19 @@ model.
   are shallower); the stations' bodies hide behind the pass and only their tops tell them apart; the food on them,
   the dish pictures and their posts are still today's (the food kit's wooden boards read orange); the ice-cream bar
   has no glass (the kit material is opaque, a glass lid would hide the tubs); the wall cabinets' light strip and the
-  doner's and pizza oven's glow barely show at night. The bay's shelf over its new counter is still today's piece.
+  doner's and pizza oven's glow barely show at night.
 - The kitchen goes up to level 5 in the game (`MAXLV`); its furniture at 5 is level 4's.
+- Entrance and cashier: the menu board hangs where today's does, on the wall facing the terrace, whose face the camera
+  never sees (today's board was never visible either); the left wall over the benches would show it. The cashier's
+  plant stands behind the dining hall's wall from this camera (as today's). The queue's posts have six sides (their
+  feet read as hexagons close up). The cakes in the case are our own (the food kit's cost a thousand triangles each);
+  the rest of the food waits for its turn. The routes into the cashier cross the counter's end and the cake case (as
+  they cross today's counter and floating glass box: the floor plan is unchanged), and those into the line cross
+  between the posts, so there is no rope. At levels 1 and 2 the rooms cost more triangles than today's (see the
+  checks). Customers stand about in the entrance in the standard screenshot: the shot's setup empties the guests but
+  not `G.queue` and `G.regs`, which then hold stale ids and block the line (in today's look too).
 
 ### Roll-out order
 
-Cashier and entrance (the cashier's counter is still today's orange kitchen counter, the bay's shelf too), office,
-staff room, terrace; then the surroundings (neighbours, street, trees), the characters, the interface art. The
-kitchen's food and dish pictures go with the characters' and the interface's turn.
+Office, staff room, terrace; then the surroundings (neighbours, street, trees), the characters, the interface art.
+The kitchen's food and dish pictures and the rest of the food go with the characters' and the interface's turn.

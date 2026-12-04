@@ -121,7 +121,8 @@ function piece(kit, name, s, ry = 0) {
   return g;
 }
 // (toy look) a piece of one of our own kits: 'diner', the dining hall's (assets/models/diner.glb, tools/blender/diner.py),
-// 'kitchen', the kitchen's (kitchen.glb, kitchen.py); if a kit didn't load, its room keeps today's furniture. Made at
+// 'kitchen', the kitchen's (kitchen.glb, kitchen.py), 'front', the entrance's and the cashier's (front.glb, front.py); if
+// a kit didn't load, its rooms keep today's furniture. Made at
 // the game's scale, its origin on the floor (nothing to scale or centre), in the kit's materials (toy.js). The body
 // casts and takes shadows; the baked contact card under it does neither and goes with the floor's other shadow cards
 // (drawn first of what is see-through, so glass in front doesn't hide it)
@@ -292,7 +293,7 @@ function wallSegments() {
 export async function createWorld(game, markerEl) {
   const G = () => game.G;
   await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), loadKit('cars'),
-    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; })]); // (toy look: our own dining-hall and kitchen kits, the baked floors, the walls)
+    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; })]); // (toy look: our own dining-hall, kitchen and front-of-house kits, the baked floors, the walls)
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#9cc3d3');
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 300);
@@ -647,8 +648,75 @@ export async function createWorld(game, markerEl) {
     return g;
   }
 
+  // (toy look) the entrance and the cashier from our own kit (front.glb), at today's places, footprints and levels. The
+  // entrance: a booth bench for two where each of today's sofas stands (cushioned from level 3), the host's podium
+  // (dressed from level 3), the rug (striped from 2), the menu stand by the door, the menu on the wall (in the band of
+  // the wall facing the terrace, as today: the camera never sees its face), the plants (flowering in today's five
+  // colours from decor 2, the palette's: it has no purple, so blue). The cashier: the counter's four modules (the
+  // level-3 one second from the far end, the rounded one at the end the camera sees), the registers on it, ketchup and
+  // mustard from level 2, the cake case on its own feet where today's floats at the counter's end (its cakes our own:
+  // the food kit's are a thousand triangles each), the queue's posts (no rope: the walks into the line cross between
+  // them), the plant.
+  // What never moves or pops is merged per room and level, as the kitchen's back row (kitchenBack)
+  const FLOWERS = ['pink', 'yellow', 'white', 'red', 'blue'];
+  const front = (name) => own('front', name);
+  const frontRows = new Map(); // 'room:level' → [mesh per material]
+  function frontStatic(g, key, build) {
+    if (!frontRows.has(key)) { const tmp = new THREE.Group(); build(tmp); frontRows.set(key, mergeByMaterial(tmp)); }
+    for (const m of frontRows.get(key)) g.add(m.clone());
+  }
+  const placed = (g, p, x, y, z, ry = 0, s = 1) => { p.position.set(x, y, z); p.rotation.y = ry; p.scale.setScalar(s); g.add(p); return p; };
+  // a potted plant of the front rooms: flowering in one of the five colours, or the dining hall's plain one
+  const frontPlant = (k) => (k == null ? diner('plant_pot') : front(`plant_flowers_${FLOWERS[k]}`));
+  function frontEntrance(g, lv, it, tag) {
+    const nb = lv > 0 ? it.benches : 0;
+    for (let b = 0; b < nb; b++) { // (the seats 0.8 m apart, 0.05 m behind the bench's middle: P.BENCH_SEATS)
+      const s0 = P.BENCH_SEATS[b * 2], s1 = P.BENCH_SEATS[b * 2 + 1], along = b < 3;
+      const bg = tag(new THREE.Group(), `bench:${b}`); bg.position.set((s0.x + s1.x) / 2, 0, (s0.z + s1.z) / 2); g.add(bg);
+      placed(bg, front(lv >= 3 ? 'bench_cushions' : 'bench'), along ? 0.05 : 0, 0, along ? 0 : 0.05, along ? Math.PI / 2 : 0);
+    }
+    if (!lv) return;
+    frontStatic(g, 'entrance:' + Math.min(lv, 3), (t) => {
+      placed(t, front(lv >= 3 ? 'host_stand_3' : 'host_stand'), 7.2, 0, 21.4);
+      placed(t, front(lv >= 2 ? 'rug_stripes' : 'rug'), 3, 0.001, 20.4);
+      placed(t, front('menu_stand'), 4.5, 0, 22.3, -0.5);
+      placed(t, front('menu_board'), P.ROOMS.entrance.x1 - WALL.t / 2 - 0.003, (BAND.y0 + BAND.y1) / 2, 19.2, -Math.PI / 2);
+    });
+    const dec = it.decor, spots = [[0.6, 22.5], [10.3, 17.6], [10.3, 22.4], [4.6, 17.6], [8.8, 22.4]];
+    spots.slice(0, 1 + Math.min(4, Math.floor(dec / 3))).forEach(([x, z], i) => {
+      const pg = tag(new THREE.Group(), `plant:${i}`); pg.position.set(x, 0, z); g.add(pg);
+      pg.add(frontPlant(dec >= 2 ? i : null));
+    });
+  }
+  // the glass over the cakes: see-through (the kit's material is opaque), casting no shadow; no vertex colours, so it
+  // shares the program of the windows' glass
+  let domeMat = null;
+  function frontCashier(g, lv, it, tag) {
+    if (!lv) return;
+    const ctop = 0.62, H2 = Math.PI / 2;
+    frontStatic(g, 'cashier:' + Math.min(lv, 3), (t) => {
+      for (let k = 0; k < 4; k++) placed(t, front(k === 3 ? 'cash_counter_end' : k === 1 && lv >= 3 ? 'cash_counter_3' : 'cash_counter'), 1.59, 0, 9.775 + k * 1.35, H2);
+      if (lv >= 2) placed(t, front('condiments'), 1.65, ctop, 9.28, H2);
+      for (let k = 0; k < 4; k++) placed(t, front(lv >= 3 ? 'queue_post_3' : 'queue_post'), 5.1, 0, 11.0 + k * 1.3);
+      placed(t, frontPlant(lv >= 2 ? 0 : null), 6.4, 0, 9.0, 0, 0.9);
+    });
+    for (let r = 0; r < Math.min(it.registers, P.REGISTERS.length); r++) {
+      const rg = tag(new THREE.Group(), `reg:${r}`); rg.position.set(1.55, ctop, P.REGISTERS[r]); g.add(rg);
+      placed(rg, front('register'), 0, 0, 0, H2);
+    }
+    if (it.upsell > 0) {
+      const cd = tag(new THREE.Group(), 'cakes'); cd.position.set(1.6, 0, 14.9); g.add(cd);
+      const cs = placed(cd, front('cake_case'), 0, 0, 0, H2), y = cs.userData.plate ?? ctop;
+      placed(cd, front(it.upsell >= 5 ? 'cake_birthday' : 'cake'), 0, y, 0, H2);
+      const dome = placed(cd, front('cake_dome'), 0, y, 0, H2);
+      domeMat ||= toyMat('#e3e8ee', { transparent: true, opacity: 0.3, roughness: 0.1, depthWrite: false });
+      dome.traverse((o) => { if (o.isMesh) { o.material = domeMat; o.castShadow = false; } });
+    }
+  }
+
   const FURNISH = {
     entrance(g, lv, it, tag) {
+      if (TOY && hasKit('front')) return frontEntrance(g, lv, it, tag); // (toy look: our own kit; it didn't load: today's things)
       const nb = lv > 0 ? it.benches : 0;
       // benches: seats 0-5 along the left wall (three benches), 6-9 along the back (two)
       for (let b = 0; b < nb; b++) {
@@ -721,6 +789,7 @@ export async function createWorld(game, markerEl) {
       if (lv >= 3) { back('kitchencounter_straight_A', 12.51); back('pot_large', 12.51, 0.3, 0.75, KST * 0.55).position.y = KST; back('kitchencabinet', 12.51, 0, 0.16); back('kitchencabinet', 13.77, 0, 0.16); }
     },
     cashier(g, lv, it, tag) {
+      if (TOY && hasKit('front')) return frontCashier(g, lv, it, tag); // (toy look: our own kit; it didn't load: today's things)
       if (!lv) return;
       // the counter: four kitchen counters in a row, facing the cashiers behind it
       const ctop = 1.0 * 0.62;
@@ -813,7 +882,8 @@ export async function createWorld(game, markerEl) {
       const at = (kit, name, sc, x, z, ry = 0, y = 0) => { const p = piece(kit, name, sc, ry); p.position.set(x, y, z); g.add(p); return p; };
       if (TOY && hasKit('kitchen')) { const c = own('kitchen', 'counter'); c.position.set(22.7, 0, KBACK); g.add(c); } // (toy look: the kitchen's counter)
       else at('rbits', 'kitchencounter_straight_B', KST, 22.7, 0.15 + KST);
-      at('rbits', 'shelf_papertowel', KST, 22.7, 0.16, 0, 1.75);
+      if (TOY && hasKit('kitchen')) { const sh = own('kitchen', 'shelf'); sh.position.set(22.7, 1.32 - (sh.userData.board ?? 0), WALL.t / 2 + 0.003); g.add(sh); } // (toy look: the kitchen's shelf, hung as there)
+      else at('rbits', 'shelf_papertowel', KST, 22.7, 0.16, 0, 1.75);
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: canvasTex(256, 64, (c, W, Hh) => { c.fillStyle = '#e2382b'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#fff'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('DELIVERY', W / 2, Hh / 2 + 2); }) }));
       sign.position.set(25.6, 2.1, 0.17); g.add(sign);
       at('fbits', 'table_small', [KK, KK * 1.3, KK], 21.8, 7.2); at('furniture', 'computerScreen', KN * 0.8, 21.8, 7.25, Math.PI / 2 + 0.4, KK * 1.3);
@@ -1040,7 +1110,7 @@ export async function createWorld(game, markerEl) {
         if (sp.sit) { anim = c.st === 'eat' && v.c?.actions['sit-eat'] ? 'sit-eat' : 'sit'; y = (spotId[0] === 'b' ? 0.27 : H.seat) + SIT.y; x -= Math.sin(ry) * SIT.back; z -= Math.cos(ry) * SIT.back; }
         else if (c.st === 'pay' || c.st === 'inspect') anim = 'interact-right';
       }
-      v.kitSeat = TOY && y > 0 && spotId.startsWith('d:'); // (toy look: seated on a dining-hall chair, the kit's)
+      v.kitSeat = TOY && y > 0 && (spotId.startsWith('d:') || (spotId.startsWith('b:') && hasKit('front'))); // (toy look: seated on a dining-hall chair or a waiting bench, the kits')
       setPose(v, x, z, ry, anim, y, dt, snap);
       // a guest of note wears a name tag over their head
       if (c.vip) {

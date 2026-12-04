@@ -1,7 +1,7 @@
 """Render cells for a toy-look kit's contact sheet (Blender 5.3 headless, EEVEE), seen from the game's camera.
 
     blender -b --factory-startup -P tools/blender/diner_render.py -- --glb assets/models/diner.glb --out DIR
-            [--kit diner|kitchen] [--only table_round,chair_diner_1] [--sets] [--res 420] [--samples 16]
+            [--kit diner|kitchen|front] [--only table_round,chair_diner_1] [--sets] [--res 420] [--samples 16]
 
 The camera is Ferdi's: orthographic, from the +x +z corner (glTF), 0.76 rad down.  One warm key light from the upper
 left of the screen (the design doc's light rig: key at (-15, 30, 21) glTF from the target, a weak cool fill from
@@ -15,6 +15,9 @@ their alpha.
               DIR/hall.png             a corner of the hall: tables, chairs, plants, the lamp, the station
   --kit kitchen (assets/models/kitchen.glb): the kitchen's tile floor, the wall pieces on a stub of the back wall;
   --sets renders DIR/hall.png as the kitchen at level 3 with all eight stations, laid out as world.js lays it out.
+  --kit front (assets/models/front.glb): the cream terrazzo of the entrance and the cashier; a register on a counter
+  module, the cakes and the dome on the cake case, the menu board on a wall stub; --sets renders DIR/hall.png as the
+  cashier and the entrance at their top levels, laid out as world.js lays them out.
 """
 import bpy, math, os, sys
 from mathutils import Vector, Matrix
@@ -191,7 +194,7 @@ fill = sun('fill', '#cfd6ff', 0.6, gltf(20, 12, -20), 30.0)
 fill.data.use_shadow = False
 
 # the dining hall floor: 1 m checker of ink and cream (the terrazzo's two colours); the kitchen's: 0.5 m tiles, milk on
-# cream (its baked tiles' white and grout, softened)
+# cream (its baked tiles' white and grout, softened); the front rooms': 1 m slabs of cream terrazzo, light on base
 bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, 0))
 floor = bpy.context.active_object
 fm = bpy.data.materials.new('checker')
@@ -200,7 +203,7 @@ fn, fl_ = fm.node_tree.nodes, fm.node_tree.links
 ck = fn.new('ShaderNodeTexChecker')
 ck.inputs['Scale'].default_value = 80.0 if KITNAME == 'kitchen' else 40.0
 ck.inputs['Color1'].default_value = lin('#f3e6cf')
-ck.inputs['Color2'].default_value = lin('#fbf6ea' if KITNAME == 'kitchen' else '#4a4856')
+ck.inputs['Color2'].default_value = lin({'kitchen': '#fbf6ea', 'front': '#fbf3e2'}.get(KITNAME, '#4a4856'))
 tco = fn.new('ShaderNodeTexCoord')
 fl_.new(tco.outputs['UV'], ck.inputs['Vector'])
 fl_.new(ck.outputs['Color'], fn['Principled BSDF'].inputs['Base Color'])
@@ -213,6 +216,8 @@ if AO:     # unlit cream floor: only the cards darken it
     fl_.new(e.outputs[0], fn['Material Output'].inputs['Surface'])
 floor.data.materials.append(fm)
 floor.location = (0.5, 0.5, 0)        # tile corners off the origin so a model sits across tiles
+if KITNAME == 'front' and SETS:
+    floor.location = (0.0, -12.0, 0)   # (under the cashier and the entrance: game z 8 to 23)
 
 # chibi stand-in (1.6 m, big head), seated or standing
 def chibi(x, y, rz, seated=True):
@@ -306,7 +311,7 @@ def staged(name):
         o.rotation_euler = (0, 0, math.pi / 2)
     if name == 'pendant_lamp':
         o.location = (0, 0, 2.2)
-    if name.startswith('picture'):
+    if name.startswith('picture') or name == 'menu_board':
         o.location = (0, 0, 1.1)
         o.rotation_euler = (0, 0, math.pi / 2)      # on a wall along y, facing +x (like the hall's left wall)
         bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.15, 0, 0.75))
@@ -325,6 +330,20 @@ def staged(name):
         w.scale = (1.8, 0.3, 2.7)
         w.data.materials.append(mk_mat('wall', '#f3e6cf'))
         extra.append(w)
+    if KITNAME == 'front':
+        if name in ('register', 'condiments'):   # on a counter module, turned as the game turns them (fronts to +x)
+            o.location, o.rotation_euler = (0, 0, 0.62), (0, 0, math.pi / 2)
+            extra.append(copy('cash_counter', rz=math.pi / 2))
+        if name.startswith('cash_counter'):
+            o.rotation_euler = (0, 0, math.pi / 2)
+        if name.startswith('cake') and name != 'cake_case':    # on the case's cake stand
+            o.location = (0, 0, roots['cake_case'].get('plate', 0.71))
+            o.rotation_euler = (0, 0, math.pi / 2)
+            extra.append(copy('cake_case', rz=math.pi / 2))
+            if name == 'cake_dome':
+                extra.append(copy('cake_birthday', 0, 0, roots['cake_case'].get('plate', 0.71)))
+        if name == 'cake_case':
+            o.rotation_euler = (0, 0, math.pi / 2)
     return o, extra
 
 for o in roots.values():
@@ -369,6 +388,50 @@ elif KITNAME == 'kitchen':
         w.scale = dims
         w.data.materials.append(mk_mat('wall', col))
     aim((14.6, -3.8, 0.5), 16.0)
+    render(os.path.join(OUTD, 'hall.png'), 1000, 760)
+    render(os.path.join(OUTD, 'hall-true.png'), round(16.0 * TRUE_PXM), round(16.0 * TRUE_PXM * 0.76))
+    print('HALL')
+elif KITNAME == 'front':
+    # the cashier at level 3 (three registers, the birthday cake, the plant) and the entrance at its top level (five
+    # benches, the host stand, the striped rug, the menus, five plants), as world.js lays them out (game x, z -> Blender
+    # x, -z); walls as stubs
+    at = lambda name, x, z, y=0.0, rz=0.0: copy(name, x, -z, y, rz)
+    H2 = math.pi / 2
+    for k in range(4):
+        at('cash_counter_end' if k == 3 else 'cash_counter_3' if k == 1 else 'cash_counter', 1.59, 9.775 + k * 1.35, 0, H2)
+    at('condiments', 1.65, 9.28, 0.62, H2)
+    for z in (10.0, 11.8, 13.6):
+        at('register', 1.55, z, 0.62, H2)
+        chibi(0.75, -z, -H2, seated=False)
+    pl = roots['cake_case'].get('plate', 0.71)
+    at('cake_case', 1.6, 14.9, 0, H2)
+    at('cake_birthday', 1.6, 14.9, pl, H2)
+    at('cake_dome', 1.6, 14.9, pl, H2)
+    for k in range(4):
+        at('queue_post_3', 5.1, 11.0 + k * 1.3)
+    for z in (11.0, 11.8, 12.6):
+        chibi(4.3, -z, math.pi, seated=False)
+    at('plant_flowers_pink', 6.4, 9.0)
+    for b in range(5):
+        along = b < 3
+        x, z = (0.6, 18.65 + b * 1.6) if along else (5.6 + (b - 3) * 1.6, 17.6)
+        at('bench_cushions', x, z, 0, H2 if along else 0)
+    chibi(0.49, -18.25, H2); chibi(5.2, -17.49, 0.0)
+    at('host_stand_3', 7.2, 21.4)
+    at('rug_stripes', 3.0, 20.4, 0.001)
+    at('menu_stand', 4.5, 22.3, 0, -0.5)
+    at('menu_board', 10.85, 19.2, 1.2 - 0.25, -H2)
+    for k, ((x, z), c) in enumerate(zip([[0.6, 22.5], [10.3, 17.6], [10.3, 22.4], [4.6, 17.6], [8.8, 22.4]],
+                                        ['pink', 'yellow', 'white', 'red', 'blue'])):
+        at(f'plant_flowers_{c}', x, z)
+    for loc, dims, col in (((-0.0, -11.5, 1.35), (0.3, 23.0, 2.7), '#f3e6cf'), ((3.5, -8.0, 0.75), (7.0, 0.3, 1.5), '#f3e6cf'),
+                           ((1.42, -17.0, 0.75), (2.85, 0.3, 1.5), '#f3e6cf'), ((6.2, -17.0, 0.75), (4.1, 0.3, 1.5), '#f3e6cf'),
+                           ((7.0, -12.9, 0.75), (0.3, 9.8, 1.5), '#f3e6cf'), ((11.0, -20.0, 0.75), (0.3, 6.0, 1.5), '#f3e6cf')):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+        w = bpy.context.active_object
+        w.scale = dims
+        w.data.materials.append(mk_mat('wall', col))
+    aim((5.2, -15.6, 0.5), 16.0)
     render(os.path.join(OUTD, 'hall.png'), 1000, 760)
     render(os.path.join(OUTD, 'hall-true.png'), round(16.0 * TRUE_PXM), round(16.0 * TRUE_PXM * 0.76))
     print('HALL')

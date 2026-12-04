@@ -1,7 +1,7 @@
 """Validate a kit of the toy look (assets/models/diner.glb, kitchen.glb) against the kit contract
 (design/ferdis-toy-look.md) and the scene facts.
 
-    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen]
+    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front]
 
 The kit is named by --kit, else by the file's name.
 
@@ -21,6 +21,12 @@ Exits non-zero, listing every problem, when a rule is broken.
       top at 0.63 m, the fridges 1.575 m tall, the wall pieces' backs on the wall, the prep table 1.89 x 1.26 m, the
       crates within 0.68 m, each station within 1.33 x 1.29 m (clear of its neighbours, 1.55 m apart, and of the pass),
       its extras `top` and `post` given and the post's line clear of the model;
+    * the front of the house: the benches 1.5 x 0.84 m with their seats at 0.27 m and their backs behind the sitters,
+      the host stand's top at 0.85 m, the rug 2.6 x 3.6 m and flat (no card), the plants within 0.5 m (the spot by the
+      back bench), the cash counter's modules filling their 1.35 m slot (0.9 m deep, the milk top at 0.62 m, origin at
+      the slot's middle, their cards open only at the module's ends), the level-3 module's things clear of the
+      registers' places, the register and the condiments within today's footprints, the cake case's `plate` extra on
+      its stand, the cakes inside the dome, the dome glass only and without a card, the posts within 0.26 m;
     * card: flat at y = 0.012 above its surface, rgb white, alpha <= 0.5, 0 along its rim, covering the footprint.
 """
 import bpy, os, sys, json, struct, math
@@ -53,7 +59,16 @@ KITCHEN = {
     'station_noodle': ('floor', 1100), 'station_fish': ('floor', 900), 'station_sushi': ('floor', 900),
     'station_icecream': ('floor', 1100),
 }
-MODELS = {'diner': DINER, 'kitchen': KITCHEN}[KIT]
+# (front: 'run' = a module of the cash counter's run, 'rug' = lies flat, no card, 'glass' = the cake dome, no card)
+FRONT = {
+    'bench': ('floor', 900), 'bench_cushions': ('floor', 1100), 'host_stand': ('floor', 600), 'host_stand_3': ('floor', 900),
+    'rug': ('rug', 300), 'rug_stripes': ('rug', 400), 'menu_stand': ('floor', 500), 'menu_board': ('wall', 400),
+    **{f'plant_flowers_{c}': ('floor', 600) for c in ('pink', 'yellow', 'white', 'red', 'blue')},
+    'cash_counter': ('run', 250), 'cash_counter_3': ('run', 450), 'cash_counter_end': ('run', 400), 'register': ('table', 300),
+    'condiments': ('table', 200), 'cake_case': ('floor', 350), 'cake': ('table', 250), 'cake_birthday': ('table', 350),
+    'cake_dome': ('glass', 250), 'queue_post': ('floor', 150), 'queue_post_3': ('floor', 200),
+}
+MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT}[KIT]
 IDS = {0, 1, 2, 3, 5, 7, 9, 10}
 PALETTE = ['#e0524a', '#c8312f', '#8f1f24', '#fbf3e2', '#f3e6cf', '#d9c6a5', '#8fd3c3', '#5fb7a6', '#3d8a7c',
            '#d18a52', '#b5693a', '#7d4526', '#e3e8ee', '#b9c0c8', '#7c8490', '#4a4856', '#2b2a33', '#fbf6ea',
@@ -102,7 +117,7 @@ for name, n in top.items():
         fail(f"{name}: COLOR_0 is {J['accessors'][attrs['COLOR_0']]['type']}, not RGBA")
     if 'KHR_draco_mesh_compression' not in by['toy'].get('extensions', {}):
         fail(f'{name}: not draco')
-    want_card = MODELS[name][0] in ('floor', 'table')
+    want_card = MODELS[name][0] in ('floor', 'table', 'run')
     if want_card and 'toy_shadow' not in by:
         fail(f'{name}: contact-shadow card missing')
     if not want_card and 'toy_shadow' in by:
@@ -193,6 +208,83 @@ def kitchen_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes):
                 fail(f'{name}: the dish post runs into the model {hit[3] + 0.02:.3f} m above its foot')
                 break
 
+# ---------------------------------------------------------------- the front of the house (world.js: today's footprints)
+COUNTER_SLOT, COUNTER_TOP = 0.675, 0.62
+DOME = []      # the dome's (radius, height) points, for the cakes under it
+
+def front_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes):
+    P = {i: P[i] for p in mp for i in p.vertices}      # (the model, its card left out)
+    def colour_ys(hexc):
+        return [P[i][1] for p in mp for i in p.vertices
+                if max(abs(round(v * 255) - q) for v, q in zip(col.data[p.loop_start].color_srgb[:3], hexrgb(hexc))) <= 3]
+    if name.startswith('bench'):
+        seat = [P[i][1] for i in P if 0.16 < abs(P[i][0]) < 0.66 and P[i][2] > -0.19 and P[i][1] < 0.45]   # (in front of the backs)
+        st = max(seat) if seat else 0
+        notes.append(f'seat {st:.3f}')
+        if abs(st - 0.27) > 0.006:
+            fail(f'{name}: seat top {st:.3f} (the benches seat at 0.27, as the chairs)')
+        if size[0] > 1.52 or size[2] > 0.86:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f} (the benches stand 1.6 m apart, 0.84 m out from the wall)')
+        if max(P[i][2] for i in P if P[i][1] > hi[1] - 0.06) > -0.2:
+            fail(f'{name}: its back is not behind the sitters (they face +Z)')
+        if not 0.85 <= hi[1] <= 1.0:
+            fail(f'{name}: {hi[1]:.3f} tall')
+    if name.startswith('host_stand'):
+        wood = colour_ys('#b5693a')
+        notes.append(f'top {max(wood):.3f}')
+        if abs(max(wood) - 0.85) > 0.006:
+            fail(f'{name}: its top at {max(wood):.3f} (today: 0.85)')
+        if size[0] > 0.82 or size[2] > 0.58:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f} (today: 0.8 x 0.56)')
+    if mount == 'rug':
+        if abs(size[0] - 2.6) > 0.02 or abs(size[2] - 3.6) > 0.02 or hi[1] > 0.011:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.4f} thick (today: 2.6 x 3.6, flat under the cards at 0.012)')
+    if name == 'menu_stand' and (size[0] > 0.52 or size[2] > 0.4 or not 0.7 <= hi[1] <= 1.0):
+        fail(f'{name}: size {[round(v, 3) for v in size]} (today: 0.5 x 0.3, 0.8 tall)')
+    if name == 'menu_board' and (size[1] > 0.52 or size[0] > 0.76):
+        fail(f'{name}: {size[0]:.3f} x {size[1]:.3f} (it hangs in the wall\'s 0.55 m cream band)')
+    if name.startswith('plant') and (max(size[0], size[2]) > 0.5 or not 0.6 <= hi[1] <= 1.0):
+        fail(f'{name}: size {[round(v, 3) for v in size]} (within 0.5 m: the spot by the back bench)')
+    if mount == 'run':
+        run = ex.get('run')
+        if not run or abs(float(run[0]) + COUNTER_SLOT) > 1e-3 or abs(float(run[1]) - COUNTER_SLOT) > 1e-3:
+            fail(f'{name}: extras `run` {run} (the slot: -0.675..0.675)')
+        if lo[0] < -COUNTER_SLOT - 0.001 or hi[0] > COUNTER_SLOT + 0.001 or abs(hi[0] - COUNTER_SLOT) > 0.001:
+            fail(f'{name}: reaches x {lo[0]:.3f}..{hi[0]:.3f} (its slot -0.675..0.675, flush with the next module at +x)')
+        if not name.endswith('_end') and abs(lo[0] + COUNTER_SLOT) > 0.001:
+            fail(f'{name}: starts at x {lo[0]:.3f} (flush with the next module at -x)')
+        if max(-lo[2], hi[2]) > 0.451:
+            fail(f'{name}: {size[2]:.3f} deep (today: 0.9)')
+        a = up_area(mp, P, col, hexrgb('#fbf6ea'), COUNTER_TOP)
+        notes.append(f'milk top {a:.2f} m2')
+        if a < 0.9:
+            fail(f'{name}: {a:.2f} m2 of milk top at 0.62 m')
+        on = [P[i] for i in P if P[i][1] > COUNTER_TOP + 0.004]
+        if on and (min(p[0] for p in on) < -0.44 or max(p[0] for p in on) > 0.6):
+            fail(f'{name}: things on the top reach x {min(p[0] for p in on):.3f}..{max(p[0] for p in on):.3f} (the registers stand from -0.465)')
+    if name == 'register' and (size[0] > 0.47 or size[2] > 0.42 or hi[1] > 0.45 or abs(lo[2] + hi[2]) > 0.04):
+        fail(f'{name}: size {[round(v, 3) for v in size]} (today: 0.42 x 0.4, 0.42 tall)')
+    if name == 'condiments' and (size[0] > 0.12 or size[2] > 0.31 or hi[1] > 0.31):
+        fail(f'{name}: size {[round(v, 3) for v in size]} (today: ketchup and mustard 0.12 wide, 0.3 tall)')
+    if name == 'cake_case':
+        plate = float(ex.get('plate', 0))
+        milk = colour_ys('#fbf6ea')
+        notes.append(f'plate {plate:.3f} top {max(milk):.3f}')
+        if abs(max(milk) - plate) > 0.006:
+            fail(f'{name}: extras `plate` {plate:.3f}, its stand\'s top at {max(milk):.3f}')
+        if size[0] > 0.7 or size[2] > 0.6:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f} (today: 0.7 x 0.6)')
+    if mount == 'glass':
+        DOME.extend((math.hypot(P[i][0], P[i][2]), P[i][1]) for i in P)
+        r = max(math.hypot(P[i][0], P[i][2]) for i in P)
+        if not 0.15 < r <= 0.178:
+            fail(f'{name}: {r:.3f} round (it stands on the cake stand, 0.176)')
+    if name.startswith('cake') and mount == 'table':
+        CAKES.append((name, [(math.hypot(P[i][0], P[i][2]), P[i][1]) for i in P]))
+    if name.startswith('queue_post') and (max(size[0], size[2]) > 0.26 or not 0.85 <= hi[1] <= 1.0):
+        fail(f'{name}: size {[round(v, 3) for v in size]}')
+CAKES = []
+
 # ---------------------------------------------------------------- re-import
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=GLB)
@@ -235,6 +327,8 @@ for name, (mount, budget) in MODELS.items():
         ids.update(us)
     if not set(ids) <= IDS:
         fail(f'{name}: material ids {sorted(set(ids) - IDS)} outside the table')
+    if mount == 'glass' and set(ids) != {2}:
+        fail(f'{name}: ids {sorted(ids)} (the dome is glass, id 2, all over)')
     if tri_m > budget:
         fail(f'{name}: {tri_m} triangles > budget {budget}')
     # palette + occlusion
@@ -256,7 +350,7 @@ for name, (mount, budget) in MODELS.items():
     share_dark = sum(1 for a in alphas if a < 0.8) / len(alphas)
     # origin
     ex = dict(o.items()) if hasattr(o, 'items') else {}
-    if mount == 'floor':
+    if mount in ('floor', 'rug'):
         if abs(lo[1]) > 0.003:
             fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the floor')
         foot = [P[i] for i in vm if P[i][1] < 0.006]
@@ -267,7 +361,10 @@ for name, (mount, budget) in MODELS.items():
                 fail(f'{name}: footprint centre ({cx:.3f}, {cz:.3f}) is off the origin')
         else:
             fail(f'{name}: nothing touches the floor')
-    elif mount == 'table':
+    elif mount == 'run':
+        if abs(lo[1]) > 0.003:
+            fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the floor')
+    elif mount in ('table', 'glass'):
         if abs(lo[1]) > 0.003:
             fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the table top')
         if abs((lo[0] + hi[0]) / 2) > 0.02 or abs((lo[2] + hi[2]) / 2) > 0.02:
@@ -319,6 +416,8 @@ for name, (mount, budget) in MODELS.items():
             fail(f'{name}: counter top at {ct:.3f} (scene: 0.7)')
     if KIT == 'kitchen':
         kitchen_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
+    if KIT == 'front':
+        front_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
     # card
     camax = None
     if cp:
@@ -344,6 +443,10 @@ for name, (mount, budget) in MODELS.items():
             for e in p.edge_keys:
                 use[e] += 1
         rim = {v for e, k in use.items() if k == 1 for v in e}
+        if mount == 'run':     # (open where the next module butts on, and under the counter's top: its inner edge)
+            xa = lo[0] + 0.45 if name.endswith('_end') else -COUNTER_SLOT
+            under = lambda x, z: math.hypot(min(0.0, x - xa), z) < 0.44
+            rim = {v for v in rim if abs(abs(P[v][0]) - COUNTER_SLOT) > 0.002 and not under(P[v][0], P[v][2])}
         ra = {}
         for p in cp:
             for li, vi in zip(p.loop_indices, p.vertices):
@@ -362,6 +465,12 @@ for name, (mount, budget) in MODELS.items():
     print(f"{name:18s} {size[0]:6.3f},{size[1]:6.3f},{size[2]:6.3f} {lo[1]:6.3f} {tri_m:5d} {tri_c:5d}  "
           f"{','.join(map(str, sorted(ids))):12s} {amin:5.2f}..{amax:4.2f} {(camax if camax is not None else 0):6.3f}  "
           f"{' '.join(notes)} (alpha<0.8 on {share_dark:.0%} of corners)")
+if KIT == 'front':     # the cakes under the dome: at each radius, lower than the glass there
+    dome_y = lambda r: max([y for rd, y in DOME if rd >= r] or [0.0])
+    for name, pts in CAKES:
+        bad = [(round(r, 3), round(y, 3)) for r, y in pts if y > dome_y(r + 0.008) - 0.008]
+        if not DOME or bad:
+            fail(f'{name}: reaches the glass of the dome at (r, y) {bad[:3]}')
 print('ALL OK' if not problems else 'PROBLEMS:\n  ' + '\n  '.join(problems))
 if '--json' in argv:
     json.dump(report, open(argv[argv.index('--json') + 1], 'w'), indent=1)
