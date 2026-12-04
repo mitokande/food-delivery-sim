@@ -27,8 +27,8 @@ The office (the owner faces +Z from his chair, the desk's front, +Z, to the room
 The staff room:
   * `locker`, `locker_3` (level 3): 0.47 x 0.4 m, 1.35 m tall, their front +Z;
   * `table_wood` (round, its top at 0.55 m: also the terrace's, `table_wood_4` its enamel-topped level-4 variant there),
-    `chair_bistro` (its seat at 0.27 m, a mint frame,
-    wood: also the terrace's, with `chair_bistro_2` and `_3` as the parasols' tiers), `mug` (stands on a table);
+    `chair_bistro` (its seat at 0.27 m, chunky mint
+    enamel: also the terrace's, with `chair_bistro_2` and `_3` as the parasols' tiers), `mug` (stands on a table);
   * `coffee_machine` (stands on the kitchen kit's counter), `coat_rack_uniforms`, `rug_staff` (flat), `tv_cabinet`.
 The terrace:
   * `parasol`, `parasol_3` (level 3): stand on a table top (origin there; no card: the canopy's real shadow and the
@@ -46,7 +46,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
-from props import lathe, mv, xf, rotx, rotz, roty, band_of, seg_of  # noqa: E402
+from props import lathe, mv, xf, rotx, rotz, roty, band_of, seg_of, gl  # noqa: E402
 from diner import (Model, soft_box, standing, rr_outline, rr_lathe, rod, blob, plate, pillow, fillet,  # noqa: E402
                    export_kit, ID_CLAY, ID_GLOSS, ID_LAMP, ID_CHROME, ID_FOLIAGE, ID_CLOTH)
 from kitchen import SIDE, panel, bar, centre_wall, slab_prof  # noqa: E402
@@ -525,30 +525,31 @@ def build_locker_3():
 SEAT = 0.27          # scene facts: seat tops (sim: H.seat)
 
 def build_chair_bistro(tier):
-    """the terrace's chair (and the staff room's): a mint enamel tube frame on four splayed legs, a round wooden seat,
-    a bent wooden back rail; tier 2 a leaf cushion on the seat, tier 3 a cream one on the back too.  Seat top at 0.27 m
-    (the cushion's, where there is one); the sitter faces +Z.  Lighter than the dining chairs: up to eighteen stand on
-    the terrace."""
+    """the terrace's chair (and the staff room's): a chunky mint enamel chair (it has to read at the game's zoom next to
+    the toy furniture, on a wooden floor): four splayed tube legs, a thick round seat pan, a wide bent back band on two
+    uprights; tier 2 a leaf cushion on the seat, tier 3 a cream one on the back too.  Seat top at 0.27 m (the cushion's,
+    where there is one); the sitter faces +Z.  Lighter than the dining chairs: up to eighteen stand on the terrace."""
     m = Model('chair_bistro' + ('' if tier == 1 else f'_{tier}'))
-    zs = SEAT - (0.04 if tier > 1 else 0.0)        # the wooden seat's top
+    zs = SEAT - (0.045 if tier > 1 else 0.0)        # the seat pan's top
     for sx in (-1, 1):
-        m.add(rod([(sx * 0.19, -0.17, 0.0), (sx * 0.15, -0.13, zs - 0.04)], 0.028, 5, ends=0.0, tip=0.01, cap1=False), 'mint', ID_GLOSS)
-        m.add(rod(fillet([(sx * 0.19, 0.18, 0.0), (sx * 0.15, 0.14, zs - 0.04), (sx * 0.165, 0.2, 0.6)], 0.06, 1), 0.028, 5,
-                  ends=0.0, tip=0.01), 'mint', ID_GLOSS)
-    seat = [(0.06, zs - 0.055), (0.205, zs - 0.055), (0.222, zs - 0.03), (0.205, zs - 0.004), (0.0, zs)]
-    m.add(lathe(seat, 9, cap0=False, cap1=False), 'wood', ID_CLAY)
-    back = soft_box((0, 0, 0), 0.215, 0.075, 0.05, 0.02, rc=0.06, k=1, n=1)
+        m.add(rod([(sx * 0.2, -0.19, 0.0), (sx * 0.15, -0.14, zs - 0.06)], 0.034, 5, ends=0.0, tip=0.012, cap1=False), 'mint', ID_GLOSS)
+        m.add(rod(fillet([(sx * 0.2, 0.19, 0.0), (sx * 0.15, 0.14, zs - 0.06), (sx * 0.17, 0.21, 0.62)], 0.07, 1), 0.034, 5,
+                  ends=0.0, tip=0.012), 'mint', ID_GLOSS)
+    seat = [(0.08, zs - 0.075), (0.22, zs - 0.075), (0.245, zs - 0.05), (0.245, zs - 0.022), (0.222, zs), (0.0, zs)]
+    m.add(lathe(seat, 10, cap0=False, cap1=False), None,
+          fcol=lambda f, src: ('mint_dk', ID_GLOSS) if band_of(f, src) == 0 else ('mint', ID_GLOSS))
+    back = soft_box((0, 0, 0), 0.23, 0.09, 0.055, 0.022, rc=0.07, k=1, n=1)
     for v in back.verts:      # (bent round the sitter)
-        v.co.z += 0.9 * v.co.x * v.co.x
-    m.add(standing(back, (0, 0.25, 0.55), 0.12), 'wood', ID_CLAY)
+        v.co.z += 0.8 * v.co.x * v.co.x
+    m.add(standing(back, (0, 0.255, 0.53), 0.12), 'mint', ID_GLOSS)
     if tier > 1:
-        m.add(rr_lathe(rr_outline(0.185, 0.175, 0.15, 1), pillow(0.045, 0.02, SEAT - 0.051, 1, dome=0.006)[0], cap0=False),
+        m.add(rr_lathe(rr_outline(0.2, 0.19, 0.16, 1), pillow(0.05, 0.022, SEAT - 0.056, 1, dome=0.006)[0], cap0=False),
               'leaf', ID_CLOTH)
     if tier > 2:
-        c = soft_box((0, 0, 0), 0.17, 0.1, 0.04, 0.018, rc=0.06, k=1, n=1, dome=0.006)
+        c = soft_box((0, 0, 0), 0.19, 0.075, 0.045, 0.02, rc=0.06, k=1, n=1, dome=0.006)
         for v in c.verts:
-            v.co.z += 0.9 * v.co.x * v.co.x
-        m.add(standing(c, (0, 0.19, 0.48), 0.12), 'cream_lt', ID_CLOTH)
+            v.co.z += 0.8 * v.co.x * v.co.x
+        m.add(standing(c, (0, 0.2, 0.53), 0.12), 'cream_lt', ID_CLOTH)
     m.extras = dict(seat_top=SEAT, seat=[0.0, SEAT, 0.0], faces='+Z', tier=tier)
     m.ao.update(dist=0.35)
     m.shadow.update(margin=0.14, dist=0.5, gain=2.0, gamma=0.8, contact=2.0, spokes=8)
@@ -769,19 +770,22 @@ STRING_SAG = 0.3
 BULBS = [12.0 + 0.9 * i - 19.6 for i in range(18)]    # today's bulbs: from x 12 every 0.9 m (the span's middle at 19.6)
 
 def build_string_lights():
-    """the terrace's festoon: an ink cable sagging between the posts' hooks (its ends at y = 0, the origin between
-    them), eighteen mustard bulbs of lamp glass on ink sockets (they glow at night)."""
+    """the terrace's festoon: a thin wood_dk cable sagging between the posts' hooks (its ends at y = 0, the origin between
+    them; on the deck's own colour, it doesn't cut across it), eighteen big round bulbs of lamp glass, warm white and
+    mustard by turns, on ink_lt sockets: a string of lamps by day, lit at night (the game keeps it out of the shadow
+    pass)."""
     m = Model('string_lights', mount='ceiling', card=False)
     L = STRING_SPAN / 2 - 0.05
     sag = lambda x: -0.02 - STRING_SAG * (1.0 - (x / L) ** 2)     # (the cable's top at y = 0 where it is hooked)
-    xs = [-L + 2 * L * i / 36 for i in range(37)]
-    m.add(rod([(x, 0, sag(x)) for x in xs], 0.02, 4, ends=0.0), 'ink', ID_CLAY)
-    for x in BULBS:
+    xs = [-L + 2 * L * i / 18 for i in range(19)]
+    m.add(rod([(x, 0, sag(x) + 0.004) for x in xs], 0.016, 4, ends=0.0), 'wood_dk', ID_CLAY)
+    for k, x in enumerate(BULBS):
         z = sag(x)
-        m.add(mv(lathe([(0.027, -0.055), (0.027, -0.005)], 5, cap0=False, cap1=False), (x, 0, z)), 'ink', ID_CLAY)
-        m.add(mv(lathe([(0.0, -0.18), (0.054, -0.135), (0.048, -0.075), (0.022, -0.05)], 5, cap0=False, cap1=False), (x, 0, z)),
-              'mustard', ID_LAMP)
-    m.extras = dict(span=STRING_SPAN, sag=STRING_SAG, bulbs=len(BULBS), hook=-0.02)
+        m.add(mv(lathe([(0.03, -0.075), (0.032, -0.03), (0.016, 0.0)], 4, cap0=False, cap1=False), (x, 0, z)), 'ink_lt', ID_CLAY)
+        m.add(mv(lathe([(0.0, -0.25), (0.064, -0.232), (0.085, -0.17), (0.067, -0.106), (0.033, -0.072)], 5, cap0=False, cap1=False), (x, 0, z)),
+              ('cream_lt', 'mustard')[k % 2], ID_LAMP)
+    m.extras = dict(span=STRING_SPAN, sag=STRING_SAG, bulbs=len(BULBS), hook=-0.02,
+                    bulbs_at=[gl(V((x, 0, sag(x) - 0.17))) for x in BULBS])     # (each globe's centre: the game's glow at night)
     m.ao.update(dist=0.1)
     m.centre = False
     return m
@@ -928,9 +932,9 @@ BUILDERS = dict(
 BUDGET = dict(**{f'rug_oval_{lv}': 330 for lv in RUGS}, desk_sheet=540, office_desk=1250, desk_chair=710,
               bookcase=1000, bookcase_full=1420, portrait_frame=420, safe=350, floor_lamp=260, armchair=660,
               low_table=250, tv_console=270, locker=240, locker_3=310, table_wood=380, table_wood_4=380,
-              chair_bistro=280, chair_bistro_2=360, chair_bistro_3=440, mug=140, coffee_machine=330,
+              chair_bistro=360, chair_bistro_2=440, chair_bistro_3=520, mug=140, coffee_machine=330,
               coat_rack_uniforms=410, rug_staff=140, tv_cabinet=420, parasol=170, parasol_3=250, hedge=210,
-              hedge_flowers=300, light_post=170, string_lights=980, delivery_sign=590, app_stand=400, tyres=300,
+              hedge_flowers=300, light_post=170, string_lights=1100, delivery_sign=590, app_stand=400, tyres=300,
               tool_chest=620, coat_rack_helmets=470, hazard_stripe=60)
 
 if __name__ == '__main__':

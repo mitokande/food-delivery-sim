@@ -23,6 +23,9 @@ their alpha.
   imports the dining, kitchen and front kits, whose pieces these rooms reuse) renders DIR/hall.png (the office),
   DIR/hall2.png (the staff room and the courier bay) and DIR/hall3.png (the terrace) at their top levels, laid out as
   world.js lays them out.
+  --kit outside (assets/models/outside.glb): the surroundings' pieces on the pavement's cream; --sets renders DIR/hall.png
+  (the pavement and the street in front of the terrace), DIR/hall2.png (the seven neighbours round a stub of the
+  building) and DIR/hall3.png (the courier bay at level 0 with its junk, as world.js ruins() lays it out).
 """
 import bpy, math, os, sys
 from mathutils import Vector, Matrix
@@ -211,7 +214,7 @@ fn, fl_ = fm.node_tree.nodes, fm.node_tree.links
 ck = fn.new('ShaderNodeTexChecker')
 ck.inputs['Scale'].default_value = 80.0 if KITNAME == 'kitchen' else 40.0
 ck.inputs['Color1'].default_value = lin('#f3e6cf')
-ck.inputs['Color2'].default_value = lin({'kitchen': '#fbf6ea', 'front': '#fbf3e2', 'rooms': '#fbf3e2'}.get(KITNAME, '#4a4856'))
+ck.inputs['Color2'].default_value = lin({'kitchen': '#fbf6ea', 'front': '#fbf3e2', 'rooms': '#fbf3e2', 'outside': '#f3e6cf'}.get(KITNAME, '#4a4856'))
 tco = fn.new('ShaderNodeTexCoord')
 fl_.new(tco.outputs['UV'], ck.inputs['Vector'])
 fl_.new(ck.outputs['Color'], fn['Principled BSDF'].inputs['Base Color'])
@@ -228,6 +231,9 @@ if KITNAME == 'front' and SETS:
     floor.location = (0.0, -12.0, 0)   # (under the cashier and the entrance: game z 8 to 23)
 if KITNAME == 'rooms' and SETS:
     floor.location = (14.0, -12.0, 0)
+if KITNAME == 'outside':
+    floor.scale = (3.0, 3.0, 1.0)
+    floor.location = (14.0, -12.0, -0.03) if SETS else (0.5, 0.5, 0)
 
 # chibi stand-in (1.6 m, big head), seated or standing
 def chibi(x, y, rz, seated=True):
@@ -378,6 +384,8 @@ def staged(name):
             extra += [copy('light_post', -8.0), copy('light_post', 8.0)]
         if name.startswith('chair_bistro'):
             o.rotation_euler = (0, 0, math.pi / 2)          # (facing +x, as the left chair of a table)
+    if KITNAME == 'outside' and name == 'junk_tape':         # (across a door, as the game hangs it)
+        o.location, o.rotation_euler = (0, 0, 0.94), (0.0, -0.15, 0.0)
         if name in ('safe', 'armchair', 'low_table'):
             o.rotation_euler = (0, 0, math.pi / 2)          # (as the game turns them: their fronts to +x)
     return o, extra
@@ -569,6 +577,86 @@ elif KITNAME == 'rooms':
     for loc, dims in (((19.5, -17.0, 0.75), (17.0, 0.3, 1.5)), ((11.0, -20.0, 0.75), (0.3, 6.0, 1.5))):
         stub(loc, dims)
     rendered('hall3', (19.6, -20.2, 0.8), 13.0)
+elif KITNAME == 'outside':
+    # the street, the neighbours and a ruin, as world.js lays them out (game x, z -> Blender x, -z; game ry -> rz)
+    H2 = math.pi / 2
+    def at(name, x, z, y=0.0, ry=0.0, s=1.0):
+        o = copy(name, x, -z, y, ry)
+        o.scale = (s, s, s)
+        return o
+    def stub(loc, dims, col='#f3e6cf'):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+        w = bpy.context.active_object
+        w.scale = dims
+        w.data.materials.append(mk_mat('stub', col))
+        return w
+    def rendered(nm, tgt, scale, true_at=None):
+        aim(tgt, scale)
+        render(os.path.join(OUTD, f'{nm}.png'), 1000, 760)
+        aim(true_at or tgt, 8.0)       # (a detail at a phone's 45 px per metre: the views are too wide to show whole)
+        render(os.path.join(OUTD, f'{nm}-true.png'), round(8.0 * TRUE_PXM), round(8.0 * TRUE_PXM * 0.76))
+        print('HALL', nm)
+    def clear(made):
+        for o in set(bpy.data.objects) - made:
+            if o.type == 'MESH' and o.name not in roots and o != floor:
+                bpy.data.objects.remove(o, do_unlink=True)
+    made = set(bpy.data.objects)
+    # ---- the pavement and the street in front of the terrace (buildOutside, toyOutside)
+    z1 = 23.0
+    stub((14.0, -(z1 + 8.6), -0.025), (70.0, 9.0, 0.01), '#2b2a33')                 # (the asphalt)
+    stub((19.5, -20.0, 0.25), (17.0, 6.0, 0.5), '#b5693a')                         # (the terrace, a stub)
+    for x, k in ((9.0, 1), (24.5, 0)):
+        at('tree_round' if k else 'tree', x, z1 + 3.4, 0, k * 1.7)
+    at('street_lamp', 17.0, z1 + 3.7)
+    at('hydrant', 6.0, z1 + 3.55, 0, 0.3)
+    at('bench_street', 21.0, z1 + 3.3)
+    at('bin_street', 22.45, z1 + 3.5)
+    for x in range(-6, 44, 10):
+        at('curb', x, z1 + 4.0, -0.02)
+    for x in range(0, 32, 4):
+        at('lane_dash', x, z1 + 8.6, -0.02)
+    at('manhole', 7.5, z1 + 7.0, -0.02)
+    at('manhole', 24.5, z1 + 10.4, -0.02, 0.6)
+    chibi(14.0, -24.7, H2, seated=False)
+    chibi(20.9, -(z1 + 3.42), 0.0, seated=True)
+    rendered('hall', (15.0, -(z1 + 5.0), 0.5), 18.0, (19.0, -(z1 + 3.2), 0.8))
+    clear(made)
+    # ---- the neighbours round a stub of the building, the alley, the deli's pavement
+    stub((14.0, -11.5, 1.35), (28.0, 23.0, 2.7))
+    for name, x, z in (('block_1', -4.6, -5.0), ('block_2', 5.0, -5.2), ('block_3', 16.0, -5.0), ('block_4', 27.5, -5.3),
+                       ('block_5', 38.0, -5.0), ('block_6', -5.0, 5.0), ('block_7', -5.0, 16.0)):
+        at(name, x, z)
+    for k in range(11):
+        at('low_wall_end' if k == 10 else 'low_wall', 32.2, 1.0 + 2 * k, 0, -H2)
+    at('dumpster', 30.2, 1.4)
+    at('bike_rack', -3.0, z1 + 3.35, 0, H2)
+    for x in (-8.9, -1.4):
+        at('deli_planter', x, z1 - 0.5)
+    rendered('hall2', (16.0, -2.0, 2.0), 50.0, (-4.0, -21.0, 2.5))
+    clear(made)
+    # ---- the courier bay at level 0 (7 x 8 m), its junk as ruins() lays it out
+    R = dict(x0=21.0, x1=28.0, z0=0.0, z1=8.0)
+    w, d = R['x1'] - R['x0'], R['z1'] - R['z0']
+    cx, cz = (R['x0'] + R['x1']) / 2, (R['z0'] + R['z1']) / 2
+    rnd = lambda i: (math.sin(i * 91.7 + cx * 7.3 + cz * 3.1) + 1) / 2
+    stub((cx, -cz, 0.002), (w, d, 0.004), '#b4aa98')
+    for i in range(4 + int(w * d // 18)):
+        o = at('junk_plank_2' if i % 3 == 2 else 'junk_plank', R['x0'] + 0.8 + rnd(i) * (w - 1.6), R['z0'] + 0.8 + rnd(i + 50) * (d - 1.6), 0.05)
+        o.scale = (1.2 + rnd(i + 9), 1, 1)
+        o.rotation_mode = 'XYZ'
+        o.rotation_euler = (0, (rnd(i + 7) - 0.5) * 0.4, rnd(i + 3) * 3)
+    for i in range(2 + int(w * d // 30)):
+        s_, x, z = 0.45 + rnd(i + 20) * 0.35, R['x0'] + 0.9 + rnd(i + 30) * (w - 1.8), R['z0'] + 0.9 + rnd(i + 40) * (d - 1.8)
+        at(['junk_box', 'junk_box_open', 'junk_crate'][round(x * 3 + z * 7) % 3], x, z, 0, rnd(i + 11), s_)
+    for i in range(3):
+        at('junk_heap', R['x0'] + 1 + rnd(i + 60) * (w - 2), R['z0'] + 1 + rnd(i + 70) * (d - 2), 0, rnd(i + 65) * 6)
+    t = at('junk_tape', 21.0, 4.0, 0.94)
+    t.scale = (1.3, 1, 1)
+    t.rotation_euler = (0.15, 0, H2)
+    for loc, dims in (((24.5, 0.0, 1.35), (7.3, 0.3, 2.7)), ((21.0, -2.0, 0.75), (0.3, 4.0, 1.5)), ((21.0, -6.5, 0.75), (0.3, 3.0, 1.5)),
+                      ((24.5, -8.0, 0.75), (7.3, 0.3, 1.5)), ((28.0, -4.0, 0.28), (0.3, 8.3, 0.55))):
+        stub(loc, dims, '#d9c6a5')
+    rendered('hall3', (24.5, -4.0, 0.3), 11.0, (24.5, -4.0, 0.3))
 else:
     # one table per tier: the table at the origin, chairs 0.72 m either side facing it, sitters 0.06 m back
     made = []

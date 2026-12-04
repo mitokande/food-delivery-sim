@@ -1,7 +1,7 @@
 """Validate a kit of the toy look (assets/models/diner.glb, kitchen.glb) against the kit contract
 (design/ferdis-toy-look.md) and the scene facts.
 
-    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front|rooms]
+    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front|rooms|outside]
 
 The kit is named by --kit, else by the file's name.
 
@@ -31,6 +31,11 @@ Exits non-zero, listing every problem, when a rule is broken.
       pieces (the desk's top at 0.87 m, the owner's seat at 0.47 m, the lockers within their 0.52 m slots and 1.35 m tall,
       the wooden table's top at 0.55 m, the parasols' canopies over the guests' heads and within 0.95 m, the hedges'
       1.6 x 0.42 m boxes, the string lights' 16 m span, the rugs' and the sign's sizes, the kiosk's and the chest's tops);
+    * the surroundings: the neighbours (`block` mount) on today's footprints (the foot within w x d, the parapet's top
+      at today's roof, h + 0.3; nothing reaching over the building's back or left wall), their windows' light classes
+      (uv.v) present; the curb's and the low wall's modules (`strip`) filling their run, their strips open only at the
+      run's ends; the trees and the lamp at today's heights, the lamp's `head`; the dumpster, the dash, the planks, the
+      crate and the boxes (scaled by the game), the heap, the weeds and the tape at today's sizes;
     * card: flat at y = 0.012 above its surface, rgb white, alpha <= 0.5, 0 along its rim, covering the footprint.
 """
 import bpy, os, sys, json, struct, math
@@ -79,15 +84,32 @@ ROOMS = {
     'bookcase_full': ('floor', 1420), 'portrait_frame': ('wall', 420), 'safe': ('floor', 350), 'floor_lamp': ('floor', 260),
     **{f'rug_oval_{lv}': ('rug', 330) for lv in (2, 3, 4, 5)}, 'armchair': ('floor', 660), 'low_table': ('floor', 250),
     'tv_console': ('floor', 270), 'locker': ('floor', 240), 'locker_3': ('floor', 310), 'table_wood': ('floor', 380),
-    'table_wood_4': ('floor', 380), 'chair_bistro': ('floor', 280), 'chair_bistro_2': ('floor', 360),
-    'chair_bistro_3': ('floor', 440),
+    'table_wood_4': ('floor', 380), 'chair_bistro': ('floor', 360), 'chair_bistro_2': ('floor', 440),
+    'chair_bistro_3': ('floor', 520),
     'mug': ('table', 140), 'coffee_machine': ('table', 330), 'coat_rack_uniforms': ('floor', 410), 'rug_staff': ('rug', 140),
     'tv_cabinet': ('floor', 420), 'parasol': ('over', 170), 'parasol_3': ('over', 250), 'hedge': ('floor', 210),
-    'hedge_flowers': ('floor', 300), 'light_post': ('floor', 170), 'string_lights': ('ceiling', 980),
+    'hedge_flowers': ('floor', 300), 'light_post': ('floor', 170), 'string_lights': ('ceiling', 1100),
     'delivery_sign': ('wall', 590), 'app_stand': ('floor', 400), 'tyres': ('floor', 300), 'tool_chest': ('floor', 620),
     'coat_rack_helmets': ('floor', 470), 'hazard_stripe': ('rug', 60),
 }
-MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT, 'rooms': ROOMS}[KIT]
+# (outside: 'block' = a neighbour (contact strips where its foot is seen, or none), 'strip' = a module of a run (the curb,
+# the low wall: its strips open at the run's ends), 'loose' = lies on the floor without a card (a plank, the weeds),
+# 'free' = no surface (the tape across a door: origin at its middle), 'rug' = flat on the asphalt)
+OUTSIDE = {
+    **{f'block_{k}': ('block', 2600 if k in (3, 5, 7) else 1400) for k in range(1, 8)},
+    'tree': ('floor', 330), 'tree_round': ('floor', 330), 'street_lamp': ('floor', 400), 'curb': ('strip', 40),
+    'lane_dash': ('rug', 40), 'manhole': ('rug', 120), 'hydrant': ('floor', 260), 'bench_street': ('floor', 460),
+    'bin_street': ('floor', 200), 'bike_rack': ('floor', 640), 'deli_planter': ('floor', 330), 'low_wall': ('strip', 80),
+    'low_wall_end': ('strip', 260), 'dumpster': ('floor', 420), 'junk_plank': ('loose', 80), 'junk_plank_2': ('loose', 80),
+    'junk_crate': ('floor', 260), 'junk_box': ('floor', 120), 'junk_box_open': ('floor', 260), 'junk_heap': ('floor', 260),
+    'junk_weeds': ('loose', 160), 'junk_tape': ('free', 90),
+}
+# today's neighbours (world.js nb(x, z, w, d, h)) and what they may not reach over: the building's back wall (game z 0.15)
+# for those behind it, its left wall (game x -0.15) for those to its left
+BLOCKS = {'block_1': (-4.6, -5.0, 9.0, 10.0, 9.5), 'block_2': (5.0, -5.2, 10.0, 10.4, 8.0), 'block_3': (16.0, -5.0, 12.0, 10.0, 10.5),
+          'block_4': (27.5, -5.3, 11.0, 10.6, 7.5), 'block_5': (38.0, -5.0, 10.0, 10.0, 9.0), 'block_6': (-5.0, 5.0, 9.6, 10.0, 7.0),
+          'block_7': (-5.0, 16.0, 9.6, 12.0, 8.5)}
+MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT, 'rooms': ROOMS, 'outside': OUTSIDE}[KIT]
 IDS = {0, 1, 2, 3, 5, 7, 9, 10}
 PALETTE = ['#e0524a', '#c8312f', '#8f1f24', '#fbf3e2', '#f3e6cf', '#d9c6a5', '#8fd3c3', '#5fb7a6', '#3d8a7c',
            '#d18a52', '#b5693a', '#7d4526', '#e3e8ee', '#b9c0c8', '#7c8490', '#4a4856', '#2b2a33', '#fbf6ea',
@@ -136,10 +158,10 @@ for name, n in top.items():
         fail(f"{name}: COLOR_0 is {J['accessors'][attrs['COLOR_0']]['type']}, not RGBA")
     if 'KHR_draco_mesh_compression' not in by['toy'].get('extensions', {}):
         fail(f'{name}: not draco')
-    want_card = MODELS[name][0] in ('floor', 'table', 'run')
+    want_card = MODELS[name][0] in ('floor', 'table', 'run', 'strip')
     if want_card and 'toy_shadow' not in by:
         fail(f'{name}: contact-shadow card missing')
-    if not want_card and 'toy_shadow' in by:
+    if not want_card and 'toy_shadow' in by and MODELS[name][0] != 'block':
         fail(f'{name}: has a card but hangs on a {MODELS[name][0]}')
     if 'toy_shadow' in by:
         ca = by['toy_shadow']['attributes'].get('COLOR_0')
@@ -399,7 +421,7 @@ def rooms_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes):
     if name == 'light_post':
         within(0.25, 0.25, 2.8, 2.6)
     if name == 'string_lights':
-        if abs(size[0] - 15.9) > 0.15 or lo[1] < -0.5 or size[2] > 0.12:
+        if abs(size[0] - 15.9) > 0.15 or lo[1] < -0.6 or size[2] > 0.17:
             fail(f'{name}: {size[0]:.3f} long, down to {lo[1]:.3f}, {size[2]:.3f} across (the posts 16 m apart)')
     if name == 'delivery_sign':
         if abs(size[0] - 2.4) > 0.01 or abs(size[1] - 0.6) > 0.01 or size[2] > 0.1:
@@ -412,6 +434,77 @@ def rooms_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes):
     if name == 'tool_chest':
         within(1.12, 0.6, 0.75)
         top_at('#b5693a', 0.55, what='top')
+
+# ---------------------------------------------------------------- the surroundings (world.js buildOutside, ruins: today's places and sizes)
+def outside_facts(name, mount, me, mp, P, col, uv, lo, hi, size, ex, notes):
+    P = {i: P[i] for p in mp for i in p.vertices}      # (the model, its card left out)
+    def within(w, d, h=None, h0=0.0):
+        if size[0] > w + 1e-3 or size[2] > d + 1e-3 or (h is not None and not h0 <= hi[1] <= h + 1e-3):
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.3f} tall (today: within {w} x {d}' + (f', {h0} to {h} tall)' if h else ')'))
+    if mount == 'block':
+        gx, gz, w, d, h = BLOCKS[name]
+        foot = [P[i] for i in P if P[i][1] < 0.01]
+        if foot and (min(f[0] for f in foot) < -w / 2 - 0.01 or max(f[0] for f in foot) > w / 2 + 0.1 or max(f[2] for f in foot) > d / 2 + 0.4):
+            fail(f'{name}: its foot reaches x {min(f[0] for f in foot):.3f}..{max(f[0] for f in foot):.3f}, z to {max(f[2] for f in foot):.3f} (today: {w} x {d})')
+        cap = [P[i][1] for p in mp for i in p.vertices
+               if max(abs(round(v * 255) - q) for v, q in zip(col.data[p.loop_start].color_srgb[:3], hexrgb('#fbf3e2'))) <= 3 and P[i][1] > h]
+        top = max(cap) if cap else 0.0
+        notes.append(f'parapet {top:.3f}')
+        if abs(top - (h + 0.3)) > 0.01:
+            fail(f'{name}: its parapet tops out at {top:.3f} (today\'s roof: {h + 0.3})')
+        if gz < 0 and gx + w / 2 > 0 and gx - w / 2 < 28 and gz + hi[2] > 0.16 and min(gx + P[i][0] for i in P if gz + P[i][2] > 0.16) < 28:
+            fail(f'{name}: reaches game z {gz + hi[2]:.3f} over the building (its back wall at 0.15)')
+        if gx < 0 and gz > 0 and gx + hi[0] > -0.04:
+            fail(f'{name}: reaches game x {gx + hi[0]:.3f} over the building (its left wall at -0.15)')
+        cls = Counter(int(uv[li].uv[1] * 4) for p in mp for li in p.loop_indices[:1])
+        notes.append('light ' + ','.join(f'{k}:{cls[k]}' for k in sorted(cls)))
+        if not any(cls[k] for k in (1, 2, 3)):
+            fail(f'{name}: no lit windows (uv.v classes {dict(cls)})')
+    if name.startswith('tree'):
+        within(2.4, 2.4, 4.6, 3.5)
+    if name == 'street_lamp':
+        within(0.7, 1.45, 4.0, 3.5)
+        if 'head' not in ex:
+            fail(f'{name}: no `head` extra (where the game puts its light)')
+    if name == 'curb':
+        within(10.0, 0.26, 0.115, 0.1)
+    if name == 'lane_dash' and (abs(size[0] - 2.2) > 0.01 or abs(size[2] - 0.18) > 0.01 or hi[1] > 0.0115):
+        fail(f'{name}: {size[0]:.3f} x {size[2]:.3f} (today: 2.2 x 0.18, flat)')
+    if name == 'manhole':
+        within(0.8, 0.8, 0.0115)
+    if name.startswith('low_wall'):
+        within(2.1, 0.5 if name == 'low_wall' else 0.66, 0.92, 0.6)
+        run = ex.get('run')
+        if not run or abs(run[1] - run[0] - 2.0) > 1e-3 or abs(lo[0] - run[0]) > 0.002 or (name == 'low_wall' and abs(hi[0] - run[1]) > 0.002):
+            fail(f'{name}: does not fill its 2 m slot (x {lo[0]:.3f}..{hi[0]:.3f}, run {run})')
+    if name == 'dumpster':
+        within(1.7, 1.1, 1.2, 1.0)
+    if name == 'hydrant':
+        within(0.5, 0.4, 0.9, 0.6)
+    if name == 'bench_street':
+        within(1.65, 0.6, 0.95, 0.8)
+    if name == 'bin_street':
+        within(0.5, 0.5, 0.95, 0.8)
+    if name == 'bike_rack':
+        within(0.8, 1.7, 0.95)
+    if name == 'deli_planter':
+        within(0.9, 0.7, 0.95)
+    if name.startswith('junk_plank'):
+        if abs(size[0] - 1.0) > 0.01 or size[2] > 0.235 or hi[1] > 0.07:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f} x {hi[1]:.3f} (1 m long, today\'s 0.22 x 0.06)')
+    if name == 'junk_crate':
+        within(1.25, 1.25, 0.56, 0.45)      # (today's KayKit crate and lid: s wide, s / 2 tall)
+    if name == 'junk_box':
+        within(0.8, 0.8, 1.02, 0.95)        # (today's Kenney box: 0.76 s wide, s tall)
+    if name == 'junk_box_open':
+        within(1.3, 1.3, 1.35, 0.95)
+    if name == 'junk_heap':
+        within(1.25, 0.95, 0.25, 0.12)
+    if name == 'junk_weeds':
+        within(0.5, 0.45, 0.45, 0.2)
+    if name == 'junk_tape':
+        if abs(size[0] - 1.0) > 0.01 or abs(size[1] - 0.08) > 0.005 or size[2] > 0.03:
+            fail(f'{name}: {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} (1 m long, today\'s 0.08 tall and thin)')
 
 # ---------------------------------------------------------------- re-import
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -489,9 +582,14 @@ for name, (mount, budget) in MODELS.items():
                 fail(f'{name}: footprint centre ({cx:.3f}, {cz:.3f}) is off the origin')
         else:
             fail(f'{name}: nothing touches the floor')
-    elif mount == 'run':
+    elif mount in ('run', 'strip', 'block', 'loose'):
         if abs(lo[1]) > 0.003:
             fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the floor')
+        if mount == 'loose' and (abs((lo[0] + hi[0]) / 2) > 0.03 or abs((lo[2] + hi[2]) / 2) > 0.03):
+            fail(f'{name}: not centred on its origin')
+    elif mount == 'free':
+        if abs((lo[0] + hi[0]) / 2) > 0.01 or abs((lo[1] + hi[1]) / 2) > 0.01 or abs((lo[2] + hi[2]) / 2) > 0.01:
+            fail(f'{name}: not centred on its origin')
     elif mount in ('table', 'glass', 'over'):
         if abs(lo[1]) > 0.003:
             fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the table top')
@@ -548,6 +646,8 @@ for name, (mount, budget) in MODELS.items():
         front_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
     if KIT == 'rooms':
         rooms_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
+    if KIT == 'outside':
+        outside_facts(name, mount, me, mp, P, col, uv, lo, hi, size, ex, notes)
     # card
     camax = None
     if cp:
@@ -577,6 +677,12 @@ for name, (mount, budget) in MODELS.items():
             xa = lo[0] + 0.45 if name.endswith('_end') else -COUNTER_SLOT
             under = lambda x, z: math.hypot(min(0.0, x - xa), z) < 0.44
             rim = {v for v in rim if abs(abs(P[v][0]) - COUNTER_SLOT) > 0.002 and not under(P[v][0], P[v][2])}
+        if mount == 'strip':   # (open where the next module of the run carries on)
+            run = ex.get('run') or [lo[0], hi[0]]
+            rim = {v for v in rim if min(abs(P[v][0] - run[0]), abs(P[v][0] - run[1])) > 0.002}
+        if mount in ('strip', 'block'):    # (a strip's inner row starts under the body: its rim there is hidden)
+            body = BVHTree.FromPolygons([me.vertices[i].co.copy() for i in range(len(me.vertices))], [list(p.vertices) for p in mp])
+            rim = {v for v in rim if body.ray_cast(me.vertices[v].co + Vector((0, 0, 0.003)), Vector((0, 0, 1)), 3.0)[0] is None}
         ra = {}
         for p in cp:
             for li, vi in zip(p.loop_indices, p.vertices):
@@ -586,8 +692,8 @@ for name, (mount, budget) in MODELS.items():
             fail(f'{name}: card rim not faded out (alpha {max(ra.values()):.3f})')
         foot = [P[i] for i in vm if P[i][1] < 0.006] or [P[i] for i in vm]
         cxs, czs = [P[i][0] for i in vc], [P[i][2] for i in vc]
-        if (min(cxs) > min(f[0] for f in foot) or max(cxs) < max(f[0] for f in foot) or
-                min(czs) > min(f[2] for f in foot) or max(czs) < max(f[2] for f in foot)):
+        if mount not in ('strip', 'block') and (min(cxs) > min(f[0] for f in foot) or max(cxs) < max(f[0] for f in foot) or
+                                                min(czs) > min(f[2] for f in foot) or max(czs) < max(f[2] for f in foot)):
             fail(f'{name}: card does not cover the footprint')
     report[name] = dict(size=[round(v, 3) for v in size], min=[round(v, 3) for v in lo], max=[round(v, 3) for v in hi],
                         tris=tri_m, card_tris=tri_c, ids=sorted(ids), alpha=[round(amin, 3), round(amax, 3)],

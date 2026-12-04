@@ -1,10 +1,10 @@
 # Ferdi's: the "toy diner" look
 
 The art direction for Ferdi's (`idle4.html`), tried next to today's look behind `?look=toy`.
-Status (2026-12-04): the light, the material, the walls, every floor and the furniture of every room inside the building
-(the dining hall, the kitchen, the entrance, the cashier, the office, the staff room, the terrace and the courier bay)
-are built (see "As built" at the end). The ruins' junk, the surroundings, the characters and their vehicles, the food
-and the interface art still come from today's kits.
+Status (2026-12-04): the light, the material, the walls, every floor, the furniture of every room inside the building
+(the dining hall, the kitchen, the entrance, the cashier, the office, the staff room, the terrace and the courier bay),
+the junk of a room in ruins and the surroundings (the neighbouring buildings, the street, the alley) are built (see "As
+built" at the end). The characters and their vehicles, the food and the interface art still come from today's kits.
 Today's look is Kenney and KayKit kit models at three scales, flat canvas floors, a sun that sits behind the camera
 and painted interface art on top: it reads as an asset-kit prototype. The toy look replaces it with one hand-made
 miniature: a 1950s family diner built like a soft vinyl toy set, with our own models, surfaces, light and shader.
@@ -127,6 +127,10 @@ In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY`
   must not be darkened for occlusion.
 - `TEXCOORD_0.x` holds a material id per face as `(id + 0.5) / 16` (the convention of `tools/blender/props.py`
   and `js/city/props.js`). Faces with different ids do not share vertices.
+- `TEXCOORD_0.y` is unused (0.5) except on the neighbouring buildings (`block_*` in `outside.glb`), where it holds a
+  face's light at night as `(k + 0.5) / 4` in Blender's uv (glTF flips it): 0 no light (walls and dark windows), 1 a
+  bright room, 2 a dim one, 3 a television's light. The game reads it through a 1 × 4 emissive map (`toyOutside` in
+  `world.js`).
 
 | id | Surface | Look |
 |---|---|---|
@@ -192,8 +196,22 @@ In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY`
   top, origin there, and have no card: the canopy's real shadow and the table's card do that; extras `radius`, `top`),
   `hedge`, `hedge_flowers` (1.6 x 0.42 m planter boxes), `light_post` (extras `hook`: 2.62 m), `string_lights` (hangs
   from its two ends: the cable's top at y = 0 where it is hooked, extras `hook`: -0.02, the origin midway between the
-  posts, 16 m apart). The bay: `delivery_sign` (on the wall; extras `bottom`), `app_stand`, `tyres`, `tool_chest`,
+  posts, 16 m apart; `bulbs_at`: each bulb's centre, for the glow at night). The bay: `delivery_sign` (on the wall; extras `bottom`), `app_stand`, `tyres`, `tool_chest`,
   `coat_rack_helmets`, `hazard_stripe` (flat).
+- The fifth set, the surroundings and the junk of a room in ruins (`assets/models/outside.glb`, built by
+  `tools/blender/outside.py`, which imports the other kits' code the same way), at today's places, footprints and
+  heights (`world.js` `buildOutside`, `ruins`). The neighbours `block_1` to `block_7` (today's seven boxes in the order
+  `nb()` places them): origin on the ground at today's box centre, front +Z, today's w x d, the body to today's height h
+  and a parapet to h + 0.3 (today's roof slab); only the faces the camera can see (the front, the +x side, the roof) and
+  windows only where nothing nearer hides them; light classes in `TEXCOORD_0.y` (above). The street: `tree`, `tree_round`,
+  `street_lamp` (extras `head`: the lamp glass's centre), `curb` (a 10 m module, origin at the asphalt's level under its
+  middle, extras `run`), `lane_dash`, `manhole` (flat, no card), `hydrant`, `bench_street`, `bin_street`, `bike_rack`,
+  `deli_planter`. The alley: `low_wall` (a 2 m module, extras `run`), `low_wall_end` (with the pier at the street end),
+  `dumpster`. The ruins: `junk_plank`, `junk_plank_2` (1 m long, no card: the game stretches them and lays them tilted),
+  `junk_crate`, `junk_box`, `junk_box_open` (at size 1: the game scales them by today's 0.45 to 0.8), `junk_heap`,
+  `junk_weeds` (no card), `junk_tape` (1 m, no card, origin at its middle). Long pieces (the neighbours whose foot is
+  seen, the curb, the low wall) have strips instead of the round card: rows out from the foot at fixed strengths, as the
+  walls' floor strips, open at a module's ends so the run's strip has no seams.
 - Under each model a contact-shadow card: a second primitive or child mesh with a material named `toy_shadow`,
   flat on the floor at y = 0.012, `COLOR_0.rgb` white and `COLOR_0.a` the shadow strength (0 at the rim, at most 0.5
   under the model), baked from the model's own occlusion of the floor. A card is a fan of about 50 triangles: its
@@ -242,7 +260,7 @@ scratch folder named in each task.
 
 ### What the game does under `?look=toy`
 
-- `world.js` loads the kits `diner`, `kitchen`, `front` and `rooms`, `surfaces.json`, the floor textures and
+- `world.js` loads the kits `diner`, `kitchen`, `front`, `rooms` and `outside`, `surfaces.json`, the floor textures and
   `toywalls.js` with the other kits, before the first frame. Without the flag none of them is requested; the only extra
   file is `toy.js` (the gate).
 - Floors: every room and the outside ground use the baked surfaces. Room floors start at the room's front-left
@@ -300,7 +318,28 @@ scratch folder named in each task.
   3. What never moves or pops is merged per room and level (two draws a room). The terrace's table sets pop in when
   bought, so each stays a group of its own, holding the two merged meshes (body, cards) of its kind of set (`level:tier`,
   cached): two draws a table. The lockers, the coffee machines and the uniform rack stay pieces of their own (they pop).
-  At night the lamp field also has pools under the string lights and the office's standing lamp.
+  At night the lamp field also has pools under the string lights and the office's standing lamp. The string lights are a
+  merged mesh of their own, out of the shadow pass (their cable's shadow read as a crack across the deck), and their
+  bulbs glow at night (below).
+- The surroundings (`toyOutside`, if the `outside` kit fails to load today's pieces are used): the seven neighbours at
+  today's places, each a mesh of its own (culled when off screen), out of the shadow pass as today's boxes, in a material
+  of their own (the kit material with a 1 × 4 emissive map read through `TEXCOORD_0.y`; `lightTick` raises its strength
+  from dusk: about four in ten windows bright, two dim, one a television's mint, the rest dark). On the pavement at
+  today's places: the four trees (`tree` and `tree_round` by turns), the three street lamps (their light on the ground
+  from the `head` extra, `streetLamps`), the curb (seven modules), the centre line's dashes; a hydrant, a bench and a bin
+  between the terrace's lamp and tree, the bike rack left of the door, two planters in front of the neighbour's deli, two
+  manhole covers in the street (clear of the door, the line on the pavement at z 24.7, the van's stop at x 12.5, the
+  motors' way out of the alley). The alley: the low wall (eleven modules), the dumpster. All of it but the neighbours is
+  merged into one mesh per material (two draws). The ground round the block is the baked pavers (today's plain plane):
+  the plot right of the alley and the strip in front of the deli read as pavement.
+- The ruins (`ruins`, every room at level 0 while it is not cleared out): today's planks, crate-or-box (by today's
+  rule), dust heaps, the terrace's weeds and the tape across a door, each a piece of the kit at today's place and size
+  (planks stretched, crates and boxes scaled, the tape stretched to the door): each stays a piece of its own (`junk`: the
+  clear-out flings them one by one). Nothing is made per rebuild (today's dust heaps made new sphere geometries).
+- The night's glow (`glow`): the street lamps' heads, the alley's lamp over the back door and the terrace's bulbs get a
+  soft disc facing the camera (it never turns), added on top (MeshBasic, additive, not tone mapped), faded in with the
+  night and hidden by day: one mesh per group of lamps (three draws at night, none by day). The alley's lamp also lights
+  the ground (a pool in the lamp field).
 - Characters and motors carry a `toyBlob()`. A character's blob is hidden while they sit on a kit chair or a kit bench
   (the dining hall's, the entrance's, the terrace's, the owner's desk chair). Today's room-glow planes and lamp pools are
   hidden: the lamps light the rooms themselves.
@@ -407,9 +446,9 @@ the game lays them out.
 
 The office is the building's one darker, richer room: wood and brown leather on the cherry carpet, mustard for the brass
 and the gold (the frame, the lamps, the armchair's velvet), the rugs in the room's colours. The staff room is mint, wood
-and cream (mint lockers, a wooden table, mint-and-wood bistro chairs). The terrace is leaf and cream under the parasols,
+and cream (mint lockers, a wooden table, chunky mint bistro chairs). The terrace is leaf and cream under the parasols,
 wood and mint below them. The bay is cream and chrome round a cherry sign and a cherry tool chest (cherry stays an
-accent outside the office). 39 models, 15.5k triangles (and 1.35k in cards), 189 KB. The pieces the camera never sees
+accent outside the office). 39 models, 15.8k triangles (and 1.35k in cards), 195 KB. The pieces the camera never sees
 (both televisions and the tyres stand behind walls from this camera) are kept plain. The terrace's and the staff room's
 chairs are the bistro chairs, not the dining kit's: up to eighteen stand on the terrace, and the dining chairs cost 450 to
 800 triangles each.
@@ -430,7 +469,7 @@ chairs are the bistro chairs, not the dining kit's: up to eighteen stand on the 
 | `tv_console` (a 50s set on legs, its screen of lamp glass) | 0.94, 0.70, 0.59 | 248 + 50 |
 | `locker`, `locker_3` (mint enamel; a cream door, chrome vents, a name card, a brass plate) | 0.47, 1.35, 0.45 | 222, 288 + 40 |
 | `table_wood`, `table_wood_4` (round, a dark rim; a milk enamel top in a mint rim) | 0.87, 0.55, 0.87 | 352 + 50 |
-| `chair_bistro`, `_2`, `_3` (mint tube frame, wooden seat and back; + a leaf cushion; + a cream back cushion) | 0.44, 0.63, 0.45 | 261, 331, 407 + 40 |
+| `chair_bistro`, `_2`, `_3` (chunky mint enamel: tube legs, a thick seat pan, a wide bent back band; + a leaf cushion; + a cream back cushion) | 0.47, 0.63, 0.49 | 288, 354, 430 + 40 |
 | `mug` | 0.13, 0.09, 0.08 | 127 + 30 |
 | `coffee_machine` (mint body, chrome dome, brass finial, two cups) | 0.40, 0.46, 0.50 | 307 + 40 |
 | `coat_rack_uniforms` (a cream jacket, a mint apron, a cap) | 0.56, 1.96, 0.56 | 378 + 50 |
@@ -439,7 +478,7 @@ chairs are the bistro chairs, not the dining kit's: up to eighteen stand on the 
 | `parasol`, `parasol_3` (ten leaf and cream gores; + a scalloped valance, a brass finial) | 1.92, 2.13, 1.83 | 152, 232 |
 | `hedge`, `hedge_flowers` (a wooden planter, a pill of leaves; + six blossoms) | 1.60, 0.75 / 0.77, 0.42 | 192, 282 + 40 |
 | `light_post` (stone foot, wooden post, chrome cap) | 0.22, 2.73, 0.22 | 160 + 40 |
-| `string_lights` (16 m of ink cable, eighteen mustard bulbs of lamp glass) | 15.90, 0.49, 0.10 | 922 |
+| `string_lights` (16 m of thin wood_dk cable, eighteen round 17 cm bulbs of lamp glass, warm white and mustard by turns, on ink_lt sockets) | 15.90, 0.57, 0.16 | 1066 |
 | `delivery_sign` (a cherry board, a cream line, DELIVERY in raised cream strokes) | 2.40, 0.60, 0.07 | 554 |
 | `app_stand` (mint column, cream top at 0.72, a tablet of mint lamp glass with a cherry map pin) | 0.50, 1.12, 0.42 | 368 + 50 |
 | `tyres` | 0.61, 0.55, 0.64 | 280 + 50 |
@@ -456,16 +495,72 @@ string lights' span, the kiosk's and the chest's tops, and today's footprints fo
 rooms --sets` renders the office, the staff room with the bay, and the terrace at their top levels as the game lays them
 out (it imports the other kits for the pieces these rooms reuse).
 
+### The surroundings' kit as built (`tools/blender/outside_build.sh` rebuilds, checks and renders it, about 25 minutes)
+
+The neighbours are a backdrop in the palette's quiet values: cream and cream_dk fronts (one in stone), a stone plinth,
+a cornice in cherry_dk or mint_dk, a cream parapet cap, roofs of ink_lt or cherry_dk with low laps every 1.4 m and a few
+things on them (a stair hut, an air conditioner, a vent, a skylight, a chimney, a water tank); windows of mint_dk glass in
+rounded cream frames with a sill, some with a blind half down (cream, cream_dk, mint_lt), mint_dk shutters on two
+fronts. Where the camera sees a ground floor: `block_7` is a deli (two shop windows in a mint_dk surround on wooden kick
+panels, a wooden door, a cherry_dk sign with DELI in raised cream strokes, a mint and cream striped awning), `block_5` a
+workshop (a roller door of chrome ribs in a cream surround, a mustard sign, a mint_dk side door), `block_4` a back door
+into the alley under a mint_dk canopy with a lamp of lamp glass. The street is chrome, ink, leaf and wood; the junk wood,
+cream_dk card and stone rubble. 29 models, 12.4k triangles (and 0.84k in cards), 151 KB (the neighbours 8.2k of it).
+
+| model | size x, y, z (m) | triangles + card |
+|---|---|---|
+| `block_1` (cream_dk, cherry_dk cornice, ink_lt roof; one row of windows above `block_6`) | 9.25, 11.49, 10.25 | 563 |
+| `block_2` (cream, mint_dk cornice, cherry_dk roof; behind the office and the kitchen) | 10.25, 8.62, 10.65 | 742 |
+| `block_3` (cream, shutters, cherry_dk cornice, ink_lt roof, a water tank; behind the kitchen) | 12.25, 12.84, 10.25 | 1443 |
+| `block_4` (cream_dk, mint_dk cornice, cherry_dk roof; the alley's back door and lamp, extras `lamp`) | 11.25, 8.70, 11.28 | 1198 + 29 |
+| `block_5` (stone, cream_dk cornice, ink_lt roof; the workshop beyond the alley) | 10.25, 10.99, 10.40 | 1572 + 49 |
+| `block_6` (cream, cherry_dk cornice and roof; its side over the cashier's wall) | 9.85, 7.81, 10.25 | 497 |
+| `block_7` (cream_dk, mint_dk cornice, ink_lt roof, shutters; the deli on the street) | 9.85, 9.70, 13.07 | 2143 + 29 |
+| `tree` (a stone ring round the soil, a wooden trunk, a soft egg of leaves) | 1.91, 4.40, 1.90 | 300 + 59 |
+| `tree_round` (the same, a round crown) | 2.26, 3.90, 2.26 | 300 + 54 |
+| `street_lamp` (ink foot, chrome post and swan neck, mint_dk hood over a lamp-glass bowl; extras `head`) | 0.59, 3.93, 1.38 | 382 + 45 |
+| `curb` (a 10 m module: stone, a rounded cream_dk top 0.11 m over the asphalt) | 10.0, 0.11, 0.25 | 8 + 10 |
+| `lane_dash`, `manhole` (flat on the asphalt) | 2.20 x 0.18, 0.73 x 0.73 | 22, 90 |
+| `hydrant` (cherry, chrome caps) | 0.46, 0.81, 0.34 | 233 + 40 |
+| `bench_street` (ink cast-iron ends, wooden slats, faces +Z) | 1.60, 0.91, 0.57 | 434 + 60 |
+| `bin_street` (mint_dk barrel, mint bands, chrome lid) | 0.46, 0.88, 0.48 | 190 + 40 |
+| `bike_rack` (two chrome hoops, a chunky mint bicycle with a basket) | 0.76, 0.89, 1.65 | 528 + 60 |
+| `deli_planter` (cream_dk box, mint_dk rim, a clipped shrub in bloom) | 0.88, 0.91, 0.64 | 293 + 40 |
+| `low_wall`, `low_wall_end` (2 m modules: stone foot, cream_dk body, rounded cream_lt cap; + a pier) | 2.0, 0.63, 0.48 / 0.62 | 32, 162 + 20, 39 |
+| `dumpster` (a mint_dk bin with a mint rim, an ink_lt lid ajar, ink castors, chrome bars) | 1.68, 1.17, 1.08 | 314 + 60 |
+| `junk_plank`, `junk_plank_2` (wood with dark ends; weathered cream_dk, broken off; nail heads) | 1.0, 0.07, 0.22 | 78, 73 |
+| `junk_crate` (an empty wooden crate, its lid askew) | 1.22, 0.54, 1.17 | 182 + 50 |
+| `junk_box`, `junk_box_open` (cream_dk card, a tape strip and label; flaps open) | 0.78, 1.01, 0.77 / 1.26, 1.32, 1.08 | 68, 166 + 50 |
+| `junk_heap` (a lobed mound of stone dust, plaster chunks, a broken brick) | 1.12, 0.20, 0.87 | 222 + 60 |
+| `junk_weeds` (a clump and six blades of leaf) | 0.45, 0.21, 0.42 | 138 |
+| `junk_tape` (mustard with ink stripes on both faces) | 1.0, 0.08, 0.02 | 64 |
+
+`tools/blender/diner_check.py --kit outside` checks the neighbours against today's boxes (the foot within w x d, the
+parapet's top at h + 0.3, nothing reaching over the building's back or left wall, lit windows present), the curb's and
+the wall's modules filling their run with their strips open only at its ends (and their inner rows under the body), the
+trees' and the lamp's heights and the lamp's `head`, and today's sizes for the dumpster, the dash, the planks, the crate,
+the boxes, the heap, the weeds and the tape. `tools/blender/diner_render.py --kit outside --sets` renders the pavement and
+the street in front of the terrace, the seven neighbours round a stub of the building, and the courier bay at level 0 with
+its junk as `ruins()` lays it out.
+
 ### Checks to repeat after every step
 
 - Today's look is unchanged: the old look in the worktree against `git archive origin/main`, people and plates
   hidden and the clock stopped, differs in 0 pixels (full view, dining hall, kitchen, cashier, entrance, office, staff
-  room, terrace, bay at levels 0 and 3, every room at its top level, night, low tier, phone). Run the shots one at a
+  room, terrace, bay at levels 0 and 3, every room at its top level, night, low tier, phone; since the surroundings' kit
+  also the street, the alley and the four back rooms in ruins with their junk). Run the shots one at a
   time: a single stray pixel can differ between two runs of the same checkout, so compare main against main first.
   Without the flag none of the toy look's files is requested (`performance` resource entries).
-- Cost in the full view (the standard state: the bay at level 0), toy against today's look. Medium tier: 446 draw
-  calls against 1075, 206k triangles against 145k, 13 shader programs. Low tier: 312 against 606, 110k against 73k.
-  Before the back rooms' kit: 658 draws, 190k triangles and 14 programs (medium), 424 and 101k (low). The four back
+- Cost in the full view (the standard state: the bay at level 0), toy against today's look. Medium tier: 382 draw
+  calls against 1075, 223k triangles against 145k, 12 shader programs. Low tier: 254 against 606, 122k against 72k.
+  The surroundings alone (the ground, the street, the neighbours, the street furniture, the alley): 15 draws and 18.6k
+  triangles (medium; the street furniture is in the shadow pass, the neighbours are not) against today's 97 and 1.6k;
+  low 14 and 12.8k against 74 and 1.1k: the neighbours are about 8k of it. At night three glow meshes more. The terrace,
+  string lights out of the shadow pass and chunkier chairs: 21 draws and 23.5k (medium) against 20 and 23.9k before. The
+  four back rooms in ruins with their junk (lv 0, not cleared out), medium: 498 draws and 197k triangles in all against
+  today's 973 and 121k; those four rooms 178 draws and 19.5k against today's 163 and 8.9k (the junk is about three draws
+  a piece: the body, its shadow, the card); low 317 and 108k against 551 and 61k. Before the surroundings' kit: 446
+  draws, 206k triangles and 13 programs (medium), 312 and 110k (low). Before the back rooms' kit: 658 draws, 190k triangles and 14 programs (medium), 424 and 101k (low). The four back
   rooms alone, standard state (the per-room counts include the shadow pass on medium): the office 6 draws and 12.6k
   triangles against today's 55 and 6.1k, the staff room 29 and 11.8k against 70 and 5.8k, the terrace 20 and 23.9k
   against 141 and 20.8k, the bay at level 3 5 and 6.7k against 25 and 4.0k; low tier: 5 and 6.5k against 30 and 3.1k,
@@ -494,7 +589,7 @@ out (it imports the other kits for the pieces these rooms reuse).
 - Three of the four plant spots in the dining hall are hidden behind walls (in today's look too).
 - Rebuilding a room leaks a few of today's resources (parasol textures, sphere geometries, the bay's sign): as on main,
   left alone. Under the flag none of them is made any more (the kitchen's dish pictures, the office's portrait, the
-  terrace's parasols and string lights, the bay's sign are our own or made once); only the ruins' dust heaps remain.
+  terrace's parasols and string lights, the bay's sign are our own or made once, and the ruins' junk is the kit's).
 - Kitchen: the back counters keep today's 1.26 m depth, so the cherry tops are large red areas (the target's counters
   are shallower); the stations' bodies hide behind the pass and only their tops tell them apart; the food on them,
   the dish pictures and their posts are still today's (the food kit's wooden boards read orange); the ice-cream bar
@@ -518,13 +613,23 @@ out (it imports the other kits for the pieces these rooms reuse).
   light post stands in the alley's planter (where today's pole stood). The uniform and helmet racks are small and busy
   from this camera. The courier bay looks empty until couriers are hired: its motors are today's vehicles (the
   characters' and vehicles' turn), and nothing of ours stands where they park.
-- The rooms at level 0 still show today's junk (crates and cardboard boxes from the furniture kits, planks and dust
-  heaps as raw boxes and half spheres, the yellow tape across the doors as boxes), in every room: `ruins()` is shared by
-  all eight rooms and was outside the furniture steps. A small kit of our own (planks, a crate, a box, a dust heap, a
-  tape) would finish the building.
+- The surroundings: the neighbours are built only as this camera sees them (their fronts, +x sides and roofs; no -x or
+  back faces, no windows where a nearer wall or roof hides them), so a camera that turned would see them bare. The
+  things on their roofs make some taller than today's boxes (`block_3`'s water tank tops out at 12.8 m against today's
+  10.8): behind or beside the building, never between the camera and the rooms. They stay out of the shadow pass, as
+  today's boxes: the trees' and lamps' shadows don't reach them, their own windows cast none. The same panes are lit
+  every night. The trees come in two shapes only, nearer a lollipop than the target's soft pill.
+- The ground round the block is now the baked pavers (today's plain plane), so the plot right of the alley reads as an
+  empty paved square; nothing stands across the street, and the far pavement has no curb (the camera hardly reaches
+  it). The deli, the bike rack and the planters are seen only when the camera pans left.
+- The festoon's bulbs (17 cm) still read small by day in the full view (a dotted line); at night they are clearly lit.
+  The glow discs round the lamps at night are the one thing outside the toy material (MeshBasic, additive, as today's
+  lamp spheres), hidden by day.
+- The mailbox by the front door is still today's red box with its flag (it carries the game's mail and its marker): with
+  the characters or the interface. The level-0 floors keep today's dust pattern (the baked surfaces were extended for
+  nothing here). A ruin's junk costs about three draws a piece, as today's pieces did (a ruin is a passing state).
 
 ### Roll-out order
 
-The ruins' junk (every room at level 0); then the surroundings (neighbours, street, trees); the characters and their
-vehicles (the couriers' motors, the food truck, the tour van); the food and the kitchen's dish pictures; the interface
-art.
+The characters and their vehicles (the couriers' motors, the food truck, the tour van), with the mailbox by the door; the
+food and the kitchen's dish pictures; the interface art.

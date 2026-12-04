@@ -15,7 +15,7 @@ import { createMarkers } from '../hub.js';
 import { makeBike } from '../ride/vehicle.js';
 import * as S from './sim.js';
 import * as P from './plan.js';
-import { TOY, toyMat, toyMaterial, toyify, toyShadow, toyBlob, toyRig, toyTick, toyLamps } from './toy.js';
+import { TOY, toyMat, toyMaterial, toyKit, toyify, toyShadow, toyBlob, toyRig, toyTick, toyLamps } from './toy.js';
 let buildToyWalls = null; // (toywalls.js: loaded only under ?look=toy, with the kits)
 
 const YAW = Math.PI / 4, ELEV = 0.76; // (looking from the front right, 44° down)
@@ -294,7 +294,7 @@ function wallSegments() {
 export async function createWorld(game, markerEl) {
   const G = () => game.G;
   await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), loadKit('cars'),
-    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadKit('rooms'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; })]); // (toy look: our own dining-hall, kitchen, front-of-house and back rooms' kits, the baked floors, the walls)
+    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadKit('rooms'), TOY && loadKit('outside'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; })]); // (toy look: our own dining-hall, kitchen, front-of-house, back rooms' and surroundings' kits, the baked floors, the walls)
   // (toy look) the office, the staff room, the terrace and the bay: our own kit and the other kits' pieces they reuse,
   // all of them loaded; else today's furniture there
   const backKit = TOY && ['rooms', 'diner', 'kitchen', 'front'].every(hasKit);
@@ -313,7 +313,9 @@ export async function createWorld(game, markerEl) {
   const lampMat = new THREE.MeshBasicMaterial({ color: '#ffe3a0', transparent: true, opacity: 0 });
   const poolMat = new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const roomGlowMat = new THREE.MeshBasicMaterial({ color: '#ffb35a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  const streetLamps = []; // (toy look: where the street lamps stand, for the night's light on the ground)
+  const streetLamps = []; // (toy look: where the street lamps stand, for the night's light on the ground: { x, z, r?, k? })
+  // (toy look) the surroundings' kit (outside.glb) loaded: the neighbours, the street, the alley and the ruins' junk are ours
+  const outKit = TOY && hasKit('outside');
   const outside = new THREE.Group(); scene.add(outside);
   const wallsG = new THREE.Group(); scene.add(wallsG);
   const roomsG = new THREE.Group(); scene.add(roomsG);
@@ -325,15 +327,16 @@ export async function createWorld(game, markerEl) {
   // ---------- outside: the street, the pavement, the neighbours ----------
   function buildOutside() {
     const plane = (w, d, mat, x, z, y = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; outside.add(m); return m; };
-    plane(200, 200, M('#b9ad96'), 14, 12, -0.03);
     const paved = (name, w, d, x, z) => TOY && toyFloorMat(name, x - w / 2, z + d / 2, w, d, 0, 0); // (toy look: baked, lined up by world position)
+    plane(200, 200, (outKit && paved('pavers', 200, 200, 14, 12)) || M('#b9ad96'), 14, 12, -0.03); // (toy look: the town is paved round the block)
     plane(70, 4.0, paved('pavers', 70, 4, 14, P.BUILDING.z1 + 2.0) || floorMat('pavers:#d9d2c3', 70, 4), 14, P.BUILDING.z1 + 2.0, -0.005);
-    box(70, 0.12, 0.25, M('#a39985'), 14, -0.03, P.BUILDING.z1 + 4.0, outside, false); // the curb
+    if (!outKit) box(70, 0.12, 0.25, M('#a39985'), 14, -0.03, P.BUILDING.z1 + 4.0, outside, false); // the curb
     plane(70, 9, paved('asphalt', 70, 9, 14, P.BUILDING.z1 + 8.6) || M('#5a5f68'), 14, P.BUILDING.z1 + 8.6, -0.02);
-    for (let x = -20; x < 50; x += 4) box(2.2, 0.01, 0.18, M('#e8e2d4'), x, -0.015, P.BUILDING.z1 + 8.6, outside, false);
+    if (!outKit) for (let x = -20; x < 50; x += 4) box(2.2, 0.01, 0.18, M('#e8e2d4'), x, -0.015, P.BUILDING.z1 + 8.6, outside, false);
     plane(70, 4, paved('pavers', 70, 4, 14, P.BUILDING.z1 + 15.1) || floorMat('pavers:#d0c8b8', 70, 4), 14, P.BUILDING.z1 + 15.1, -0.005);
     // the side alley on the right
     plane(4, 30, paved('pavers', 4, 30, P.BUILDING.x1 + 2, 9) || floorMat('pavers:#c3baa8', 4, 30), P.BUILDING.x1 + 2, 9, -0.006);
+    if (outKit) return toyOutside();
     // neighbours behind and to the left (tall: they never stand between the camera and the rooms)
     const nb = (x, z, w, d, h, col) => {
       box(w, h, d, M(col), x, 0, z, outside, !TOY);
@@ -357,6 +360,71 @@ export async function createWorld(game, markerEl) {
     }
     box(0.4, 0.6, 22, M('#b7a58c'), P.BUILDING.x1 + 4.2, 0, 11, outside);
     box(1.6, 1.2, 1.0, M('#3f6b4a', { roughness: 0.6 }), P.BUILDING.x1 + 2.2, 0, 1.4, outside);
+  }
+  // (toy look) the night's glow round a lamp (the street lamps, the alley's, the terrace's bulbs): discs facing the
+  // camera (it never turns), added on top, faded in by the clock (lightTick) and hidden by day; one mesh per group of
+  // lamps, [[x, y, z]] in its parent's space, `r` the disc's radius
+  let haloMat = null;
+  const halos = new Set();
+  function glow(points, r) {
+    if (!haloMat) {
+      const tex = canvasTex(64, 64, (c, W) => { const gr = c.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2); gr.addColorStop(0, 'rgba(255,240,214,1)'); gr.addColorStop(0.2, 'rgba(255,219,166,0.6)'); gr.addColorStop(0.55, 'rgba(255,200,140,0.18)'); gr.addColorStop(1, 'rgba(255,190,120,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, W); });
+      haloMat = new THREE.MeshBasicMaterial({ map: tex, color: '#ffdba6', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    }
+    const Rt = new THREE.Vector3(Math.cos(YAW), 0, -Math.sin(YAW)).multiplyScalar(r), Up = new THREE.Vector3(-Math.sin(ELEV) * Math.sin(YAW), Math.cos(ELEV), -Math.sin(ELEV) * Math.cos(YAW)).multiplyScalar(r);
+    const pos = [], uv = [], idx = [], c = new THREE.Vector3();
+    points.forEach(([x, y, z], i) => {
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.set(x, y, z).addScaledVector(Rt, a).addScaledVector(Up, b); pos.push(c.x, c.y, c.z); uv.push((a + 1) / 2, (b + 1) / 2); }
+      idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, haloMat); m.renderOrder = 5; m.visible = haloMat.opacity > 0.01; m.castShadow = m.receiveShadow = false;
+    halos.add(m);
+    return m;
+  }
+  // (toy look) the surroundings from our own kit (outside.glb, tools/blender/outside.py), at today's places and sizes:
+  // the seven neighbours (today's boxes: their footprints and heights), the trees and the street lamps along the
+  // pavement, the curb and the centre line, a little street furniture where nobody walks (clear of the door, the line on
+  // the pavement, the van's stop, the motors' way out of the alley), the alley's low wall and dumpster. The ground, the
+  // pavements and the street stay planes (the baked surfaces). What never moves is merged into one mesh per material
+  // (two draws); each neighbour stays a mesh of its own (culled when off screen), out of the shadow pass as today's,
+  // in a material of its own: the kit's with a small emissive map that lights its windows at night (each pane's light
+  // class is in its uv.v: none, bright, dim, a television's; lightTick sets the strength)
+  const NEIGHBOURS = [['block_1', -4.6, -5], ['block_2', 5, -5.2], ['block_3', 16, -5], ['block_4', 27.5, -5.3], ['block_5', 38, -5], ['block_6', -5, 5], ['block_7', -5, 16]];
+  let blockMat = null;
+  function toyOutside() {
+    const z1 = P.BUILDING.z1, t = new THREE.Group();
+    const at = (name, x, z, ry = 0, y = 0, s = 1) => placed(t, own('outside', name), x, y, z, ry, s);
+    // the neighbours' material: rows of the map (v from 0): a television's light, a dim room, a bright one, no light
+    const px = [[96, 160, 150], [190, 120, 62], [255, 214, 150], [0, 0, 0]].flatMap((c) => [...c, 255]);
+    const map = new THREE.DataTexture(new Uint8Array(px), 1, 4, THREE.RGBAFormat);
+    map.colorSpace = THREE.SRGBColorSpace; map.magFilter = map.minFilter = THREE.NearestFilter; map.needsUpdate = true;
+    blockMat = toyMaterial({ vertexColors: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0, name: 'toy_blocks' });
+    blockMat.defines = { TOY_KIT: '' };
+    for (const [name, x, z] of NEIGHBOURS) {
+      const b = placed(outside, own('outside', name), x, 0, z);
+      b.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; if (o.material === toyKit()) o.material = blockMat; });
+      const l = b.userData.lamp; if (l) { streetLamps.push({ x: x + l[0], z: z + l[2], r: 2.6, k: 0.7 }); outside.add(glow([[x + l[0], l[1], z + l[2]]], 0.55)); } // (the alley's lamp over the back door)
+    }
+    // the pavement: trees, the lamps (their heads glow at night; toyLampList lights the ground under them)
+    [-6, 9, 24.5, 36].forEach((x, i) => at(i % 2 ? 'tree_round' : 'tree', x, z1 + 3.4, i * 1.7));
+    const heads = [];
+    for (const x of [1.5, 17, 31]) { const h = at('street_lamp', x, z1 + 3.7).userData.head || [0, 3.45, 0.85]; streetLamps.push({ x: x + h[0], z: z1 + 3.7 + h[2] }); heads.push([x + h[0], h[1], z1 + 3.7 + h[2]]); }
+    outside.add(glow(heads, 0.9));
+    at('hydrant', 6.0, z1 + 3.55, 0.3);
+    at('bench_street', 21.0, z1 + 3.3);
+    at('bin_street', 22.45, z1 + 3.5);
+    at('bike_rack', -3.0, z1 + 3.35, Math.PI / 2);
+    for (const x of [-8.9, -1.4]) at('deli_planter', x, z1 - 0.5); // (in front of the neighbour's shop, 1 m back from the pavement)
+    // the street: the curb, the centre line, two manhole covers
+    for (let x = -16; x < 50; x += 10) at('curb', x, z1 + 4.0, 0, -0.02);
+    for (let x = -20; x < 50; x += 4) at('lane_dash', x, z1 + 8.6, 0, -0.02);
+    at('manhole', 7.5, z1 + 7.0, 0, -0.02); at('manhole', 24.5, z1 + 10.4, 0.6, -0.02);
+    // the alley: the low wall (2 m modules along z, the pier at the street end), the dumpster
+    for (let z = 1; z < 22; z += 2) at(z > 20 ? 'low_wall_end' : 'low_wall', P.BUILDING.x1 + 4.2, z, -Math.PI / 2);
+    at('dumpster', P.BUILDING.x1 + 2.2, 1.4);
+    for (const m of mergeByMaterial(t)) outside.add(m);
   }
 
   // ---------- walls ----------
@@ -526,11 +594,16 @@ export async function createWorld(game, markerEl) {
     return c;
   }
   function plank(g, x, z, len, ry, tilt = 0.1, y = 0.05) { const p = box(len, 0.06, 0.22, M('#9c7a52'), x, y, z, g); p.rotation.set(0, ry, tilt); return p; }
+  // (toy look) the ruins' junk from our own kit (outside.glb), each bit a piece of its own (a ruin cleared out flings them
+  // one by one), at today's places and sizes: planks (1 m long in the kit, stretched to today's length; weathered ones
+  // among them), the crate or the cardboard box today's crate() picks there (scaled by today's size), a heap of rubble for
+  // each dust heap, weeds on the terrace, the tape across a door (1 m in the kit, stretched to today's)
+  const bit = (name) => own('outside', name);
   function ruins(g, room, clear) {
     const R = P.ROOMS[room], w = R.x1 - R.x0, d = R.z1 - R.z0, cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2;
     const rnd = (i) => ((Math.sin(i * 91.7 + cx * 7.3 + cz * 3.1) + 1) / 2);
     const n0 = g.children.length;
-    if (!clear) junk();
+    if (!clear) (outKit ? toyJunk : junk)();
     for (const o of g.children.slice(n0)) o.userData.junk = true;
     function junk() {
       for (let i = 0; i < 4 + Math.floor(w * d / 18); i++) plank(g, R.x0 + 0.8 + rnd(i) * (w - 1.6), R.z0 + 0.8 + rnd(i + 50) * (d - 1.6), 1.2 + rnd(i + 9), rnd(i + 3) * 3, (rnd(i + 7) - 0.5) * 0.4);
@@ -538,10 +611,23 @@ export async function createWorld(game, markerEl) {
       for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 9, 6, 0, Math.PI * 2, 0, Math.PI / 2), M('#8f8576')); m.scale.set(1.3, 0.35, 1); m.position.set(R.x0 + 1 + rnd(i + 60) * (w - 2), 0, R.z0 + 1 + rnd(i + 70) * (d - 2)); g.add(m); }
       if (R.outdoor) for (let i = 0; i < 8; i++) ball(0.18, M('#6f9a43'), R.x0 + 0.5 + rnd(i + 80) * (w - 1), 0.05, R.z0 + 0.5 + rnd(i + 90) * (d - 1), g, 1.4, 0.6, 1.2);
     }
+    function toyJunk() {
+      for (let i = 0; i < 4 + Math.floor(w * d / 18); i++) {
+        const p = placed(g, bit(i % 3 === 2 ? 'junk_plank_2' : 'junk_plank'), R.x0 + 0.8 + rnd(i) * (w - 1.6), 0.05, R.z0 + 0.8 + rnd(i + 50) * (d - 1.6));
+        p.scale.x = 1.2 + rnd(i + 9); p.rotation.set(0, rnd(i + 3) * 3, (rnd(i + 7) - 0.5) * 0.4);
+      }
+      for (let i = 0; i < 2 + Math.floor(w * d / 30); i++) {
+        const s = 0.45 + rnd(i + 20) * 0.35, x = R.x0 + 0.9 + rnd(i + 30) * (w - 1.8), z = R.z0 + 0.9 + rnd(i + 40) * (d - 1.8);
+        placed(g, bit(['junk_box', 'junk_box_open', 'junk_crate'][Math.round(x * 3 + z * 7) % 3]), x, 0, z, rnd(i + 11), s); // (crate()'s pick)
+      }
+      for (let i = 0; i < 3; i++) placed(g, bit('junk_heap'), R.x0 + 1 + rnd(i + 60) * (w - 2), 0, R.z0 + 1 + rnd(i + 70) * (d - 2), rnd(i + 65) * 6);
+      if (R.outdoor) for (let i = 0; i < 8; i++) placed(g, bit('junk_weeds'), R.x0 + 0.5 + rnd(i + 80) * (w - 1), 0, R.z0 + 0.5 + rnd(i + 90) * (d - 1), rnd(i + 85) * 6);
+    }
     // tape across the way in
     const tape = M('#f2c230', { roughness: 0.5 });
     for (const dr of P.DOORS) if (dr.a === room || dr.b === room) {
       const o = dr.a === room ? dr.b : dr.a; if (o === 'street' || lvNow(o) === 0) continue;
+      if (outKit) { const t = placed(g, bit('junk_tape'), dr.x, 0.94, dr.z); t.scale.x = dr.w + 0.1; if (dr.axis === 'z') t.rotation.z = 0.15; else t.rotation.set(0.15, Math.PI / 2, 0); continue; }
       const t = dr.axis === 'z' ? box(dr.w + 0.1, 0.08, 0.03, tape, dr.x, 0.9, dr.z, g, false) : box(0.03, 0.08, dr.w + 0.1, tape, dr.x, 0.9, dr.z, g, false);
       t.rotation[dr.axis === 'z' ? 'z' : 'x'] = 0.15;
     }
@@ -665,8 +751,8 @@ export async function createWorld(game, markerEl) {
   const FLOWERS = ['pink', 'yellow', 'white', 'red', 'blue'];
   const front = (name) => own('front', name);
   const frontRows = new Map(); // 'room:level' → [mesh per material]
-  function frontStatic(g, key, build) {
-    if (!frontRows.has(key)) { const tmp = new THREE.Group(); build(tmp); frontRows.set(key, mergeByMaterial(tmp)); }
+  function frontStatic(g, key, build, cast = true) { // (cast: false keeps it out of the shadow pass)
+    if (!frontRows.has(key)) { const tmp = new THREE.Group(); build(tmp); const ms = mergeByMaterial(tmp); if (!cast) for (const m of ms) m.castShadow = false; frontRows.set(key, ms); }
     for (const m of frontRows.get(key)) g.add(m.clone());
   }
   const placed = (g, p, x, y, z, ry = 0, s = 1) => { p.position.set(x, y, z); p.rotation.y = ry; p.scale.setScalar(s); g.add(p); return p; };
@@ -783,6 +869,7 @@ export async function createWorld(game, markerEl) {
     if (it.uniforms > 0) tag(placed(g, room('coat_rack_uniforms'), 27.4, 0, 12.0), 'rack');
   }
   const terraceSets = new Map(); // 'level:tier' → [mesh per material]: a table, its two chairs, its parasol
+  let festoonGlow = null; // (the string lights' glow at night: made once, moved into each rebuilt terrace)
   function backTerrace(g, lv, it, tag) {
     if (!lv) return;
     const tier = Math.min(2, Math.floor(it.parasols * 2 / 5)), key = Math.min(lv, 4) + ':' + tier; // (today's chair steps, the top two as one)
@@ -797,15 +884,18 @@ export async function createWorld(game, markerEl) {
       const tb = P.TABLES.terrace[i], tg = tag(new THREE.Group(), `table:${i}`); tg.position.set(tb.x, 0, tb.z); g.add(tg);
       for (const m of terraceSets.get(key)) tg.add(m.clone());
     }
-    frontStatic(g, 'terrace:' + Math.min(lv, 3), (t) => { // the hedges along the street and the alley, the string lights
+    frontStatic(g, 'terrace:' + Math.min(lv, 3), (t) => { // the hedges along the street and the alley, the string lights' posts
       const hedge = lv >= 3 ? 'hedge_flowers' : 'hedge';
       for (let x = 11.6; x < 27.6; x += 2.0) placed(t, room(hedge), x + 0.8, 0, 22.7);
       for (let z = 17.6; z < 22; z += 2.0) placed(t, room(hedge), 27.7, 0, z + 0.8, H2);
-      if (lv < 2) return;
-      let hook = 2.62;
-      for (const x of [11.6, 27.6]) hook = placed(t, room('light_post'), x, 0, 20.25).userData.hook ?? hook;
-      const sl = room('string_lights'); placed(t, sl, 19.6, hook - (sl.userData.hook ?? 0), 20.25);
+      if (lv >= 2) for (const x of [11.6, 27.6]) placed(t, room('light_post'), x, 0, 20.25);
     });
+    if (lv >= 2) { // the string lights, out of the shadow pass (their cable's shadow read as a crack in the deck), their bulbs' glow at night
+      const y = (getNode('rooms', 'light_post')?.userData.hook ?? 2.62) - (getNode('rooms', 'string_lights')?.userData.hook ?? 0);
+      frontStatic(g, 'festoon', (t) => placed(t, room('string_lights'), 19.6, y, 20.25), false);
+      festoonGlow ||= glow((getNode('rooms', 'string_lights')?.userData.bulbs_at || []).map(([x, by, z]) => [19.6 + x, y + by, 20.25 + z]), 0.32);
+      g.add(festoonGlow);
+    }
   }
   function backBay(g, lv) {
     if (!lv) return;
@@ -1466,7 +1556,7 @@ export async function createWorld(game, markerEl) {
       const nx = Math.max(1, Math.round((R.x1 - R.x0) / 4.5)), nz = Math.max(1, Math.round((R.z1 - R.z0) / 4.5));
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) l.push({ x: R.x0 + (R.x1 - R.x0) * (i + 0.5) / nx, z: R.z0 + (R.z1 - R.z0) * (j + 0.5) / nz, r: 2.8, k: 0.32 });
     }
-    for (const p of streetLamps) l.push({ x: p.x, z: p.z, r: 4.2, k: 1.0 });
+    for (const p of streetLamps) l.push({ x: p.x, z: p.z, r: p.r ?? 4.2, k: p.k ?? 1.0 });
     if (lvNow('dining') >= 4) for (const [x, z] of PENDANTS) l.push({ x, z, r: 2.6, k: 0.35 }); // (dinerDecor's pendant lamps)
     if (backKit && lvNow('terrace') >= 2) for (let x = 13.0; x < 27; x += 2.2) l.push({ x, z: 20.25, r: 2.0, k: 0.32 }); // (backTerrace's string lights, over the aisle)
     if (backKit && lvNow('office') >= 1) l.push({ x: 0.65, z: 0.75, r: 1.7, k: 0.4 }); // (backOffice's standing lamp)
@@ -1489,6 +1579,8 @@ export async function createWorld(game, markerEl) {
     lampMat.opacity = night; poolMat.opacity = night * 0.35;
     roomGlowMat.opacity = night * 0.32;
     if (TOY) poolMat.opacity = roomGlowMat.opacity = 0; // (toy look: the lamps light the ground themselves, toyLampList)
+    if (blockMat) blockMat.emissiveIntensity = Math.min(1.2, night * 1.2 + dusk * 0.2); // (toy look: the neighbours' windows, toyOutside)
+    if (haloMat) { haloMat.opacity = Math.min(1, night * 1.1); for (const m of halos) m.visible = haloMat.opacity > 0.01; } // (toy look: the lamps' glow, glow())
     for (const m of roomGlow.children) m.visible = lvNow(m.userData.room) > 0;
   }
 
