@@ -1,7 +1,7 @@
 """Validate a kit of the toy look (assets/models/diner.glb, kitchen.glb) against the kit contract
 (design/ferdis-toy-look.md) and the scene facts.
 
-    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front|rooms|outside]
+    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front|rooms|outside|garage]
 
 The kit is named by --kit, else by the file's name.
 
@@ -36,6 +36,13 @@ Exits non-zero, listing every problem, when a rule is broken.
       (uv.v) present; the curb's and the low wall's modules (`strip`) filling their run, their strips open only at the
       run's ends; the trees and the lamp at today's heights, the lamp's `head`; the dumpster, the dash, the planks, the
       crate and the boxes (scaled by the game), the heap, the weeds and the tape at today's sizes;
+    * the garage (garage.glb): the parts that turn (TEXCOORD_0.v: one part a face, each part's pivot in the extras `parts`,
+      every vertex of a wheel within its radius of its axle), Victor's colours (the rival palette) on his truck only and
+      the people's skin and hair on the tour van's guests only; the motors no wider than the bay's 1.45 m slots allow and
+      as long as today's, their `seat`, and the courier posed in `drive` (people.glb, as people.js seats him) on each:
+      his bottom on the cushion, his soles at the back of the leg shield, his mittens round the grips, nothing of him
+      inside the motor (the box clears his helmet); the truck and the van at today's lengths (5.6 and 4.6 m), the
+      mailbox's flag pivot and height, the tip's, the puff's and the scaffolding's sizes.
     * card: flat at y = 0.012 above its surface, rgb white, alpha <= 0.5, 0 along its rim, covering the footprint.
 """
 import bpy, os, sys, json, struct, math
@@ -110,7 +117,19 @@ OUTSIDE = {
 BLOCKS = {'block_1': (-4.6, -5.0, 9.0, 10.0, 9.5), 'block_2': (5.0, -5.2, 10.0, 10.4, 8.0), 'block_3': (16.0, -5.0, 12.0, 10.0, 10.5),
           'block_4': (27.5, -5.3, 11.0, 10.6, 7.5), 'block_5': (38.0, -5.0, 10.0, 10.0, 9.0), 'block_6': (-5.0, 5.0, 9.6, 10.0, 7.0),
           'block_7': (-5.0, 16.0, 9.6, 12.0, 8.5)}
-MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT, 'rooms': ROOMS, 'outside': OUTSIDE}[KIT]
+# (garage: 'free' = no card, origin at its middle (the puff, a scaffolding tube stretched by the game))
+MOTORS = ['motor_rustbucket', 'motor_zippy', 'motor_vespetta', 'motor_volt', 'motor_viper']
+GARAGE = {
+    'motor_rustbucket': ('floor', 1800), 'motor_zippy': ('floor', 1600), 'motor_vespetta': ('floor', 1700), 'motor_volt': ('floor', 1800),
+    'motor_viper': ('floor', 2000), 'food_truck': ('floor', 6000), 'tour_van': ('floor', 4000), 'mailbox': ('floor', 600),
+    'tip': ('floor', 240), 'puff': ('free', 200), 'scaffold_post': ('floor', 180), 'scaffold_tube': ('free', 40),
+}
+# colours a model may carry besides the locked palette: Victor's (garage.py RIVAL) on his truck, the people's skin and
+# hair (people.py PPL) on the tour van's guests
+RIVAL = ['#8a5aa3', '#663a80', '#43264f', '#dbe36c', '#b9c63a', '#7f8c22']
+SKIN_HAIR = ['#f8dac2', '#efbf98', '#d79f70', '#a9704a', '#6f4932', '#332e37', '#5b3b29', '#8c522f', '#cf6b34', '#e6bd6c', '#bcb6b0']
+EXTRA_PAL = {'food_truck': RIVAL, 'tour_van': SKIN_HAIR} if KIT == 'garage' else {}
+MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT, 'rooms': ROOMS, 'outside': OUTSIDE, 'garage': GARAGE}[KIT]
 IDS = {0, 1, 2, 3, 5, 7, 9, 10}
 PALETTE = ['#e0524a', '#c8312f', '#8f1f24', '#fbf3e2', '#f3e6cf', '#d9c6a5', '#8fd3c3', '#5fb7a6', '#3d8a7c',
            '#d18a52', '#b5693a', '#7d4526', '#e3e8ee', '#b9c0c8', '#7c8490', '#4a4856', '#2b2a33', '#fbf6ea',
@@ -524,6 +543,55 @@ def outside_facts(name, mount, me, mp, P, col, uv, lo, hi, size, ex, notes):
         if abs(size[0] - 1.0) > 0.01 or abs(size[1] - 0.08) > 0.005 or size[2] > 0.03:
             fail(f'{name}: {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} (1 m long, today\'s 0.08 tall and thin)')
 
+# ---------------------------------------------------------------- the garage's facts (world.js, garage.js)
+RIDERS = {}         # model -> its rider's points, posed (filled after the loop)
+def garage_facts(name, o, mount, me, mp, P, col, uv, lo, hi, size, ex, notes):
+    # the parts: one a face, in uv.v (Blender's v = 1 - glTF's); the pivots in the extras
+    piv = [Vector(p) for p in (ex.get('parts') or [])]
+    by = {}
+    for p in mp:
+        ks = {int((1.0 - uv[li].uv[1]) * 16) for li in p.loop_indices}
+        if len(ks) > 1:
+            fail(f'{name}: a face on parts {sorted(ks)}')
+        k = ks.pop()
+        if k > len(piv):
+            fail(f'{name}: part {k} without a pivot')
+            continue
+        for i in p.vertices:
+            by.setdefault(k, set()).add(i)
+    notes.append(f'parts {sorted(by)}')
+    want = 2 if name.startswith('motor') or name in ('food_truck', 'tour_van') else 1 if name == 'mailbox' else 0
+    if len(piv) != want or set(by) != set(range(want + 1)):
+        fail(f'{name}: parts {sorted(by)} with {len(piv)} pivots (want the body and {want})')
+    for k in range(1, len(piv) + 1):
+        c = piv[k - 1]
+        if name != 'mailbox':     # (a wheel: round its axle, its radius the axle's height, touching the ground)
+            rr = max(math.hypot(P[i][1] - c.y, P[i][2] - c.z) for i in by.get(k, ()))
+            if abs(rr - c.y) > 0.012:
+                fail(f'{name}: part {k} reaches {rr:.3f} from its axle (its height {c.y:.3f})')
+    if name.startswith('motor'):
+        if size[0] > 1.0 or not 1.7 <= size[2] <= 2.0 or not 0.9 <= hi[1] <= 1.25:
+            fail(f'{name}: {size[0]:.3f} wide, {size[2]:.3f} long, {hi[1]:.3f} tall (the bay\'s slots are 1.45 m apart; today\'s 1.8 m long)')
+        if 'seat' not in ex or 'cushion' not in ex or 'grip' not in ex or 'shield' not in ex:
+            fail(f'{name}: lacks seat, cushion, grip or shield')
+    if name == 'food_truck' and (abs(size[2] - 5.6) > 0.35 or not 2.4 <= hi[1] <= 3.6 or size[0] > 2.7):
+        fail(f'{name}: {size[0]:.3f} x {hi[1]:.3f} x {size[2]:.3f} (today\'s: 5.6 m long)')
+    if name == 'tour_van' and (abs(size[2] - 4.6) > 0.3 or not 2.0 <= hi[1] <= 2.8 or size[0] > 2.1):
+        fail(f'{name}: {size[0]:.3f} x {hi[1]:.3f} x {size[2]:.3f} (today\'s: 4.6 m long)')
+    if name == 'mailbox':
+        if not 1.0 <= hi[1] <= 1.3 or max(size[0], size[2]) > 0.7:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.3f} tall (today\'s: 0.36 x 0.5, 1.2 tall; the tests\' screenOf at 1.2 m)')
+        if piv and (piv[0].x < 0.15 or not 0.7 <= piv[0].y <= 1.0):
+            fail(f'{name}: the flag\'s pivot at {tuple(round(v, 3) for v in piv[0])} (on the +x side of the box)')
+    if name == 'tip' and (max(size[0], size[2]) > 0.5 or hi[1] > 0.15):
+        fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.3f} tall (today\'s: within 0.45 m, 0.11 tall)')
+    if name == 'puff' and not 0.5 <= max(size) <= 0.9:
+        fail(f'{name}: {max(size):.3f} across (today\'s: 0.7)')
+    if name == 'scaffold_post' and (abs(hi[1] - 2.56) > 0.03 or max(size[0], size[2]) > 0.25):
+        fail(f'{name}: {hi[1]:.3f} tall, {max(size[0], size[2]):.3f} across (world.js SCAF.h 2.5)')
+    if name == 'scaffold_tube' and (abs(size[0] - 1.0) > 0.005 or max(size[1], size[2]) > 0.12):
+        fail(f'{name}: {size} (1 m along x)')
+
 # ---------------------------------------------------------------- re-import
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=GLB)
@@ -576,7 +644,7 @@ for name, (mount, budget) in MODELS.items():
         for li in p.loop_indices:
             c = col.data[li]
             rgb = tuple(round(v * 255) for v in c.color_srgb[:3])
-            if min(max(abs(a - b) for a, b in zip(rgb, q)) for q in PAL) > 3:
+            if min(max(abs(a - b) for a, b in zip(rgb, q)) for q in PAL + [hexrgb(h) for h in EXTRA_PAL.get(name, [])]) > 3:
                 off['#%02x%02x%02x' % rgb] += 1
             alphas.append(c.color[3])
     if off:
@@ -584,7 +652,7 @@ for name, (mount, budget) in MODELS.items():
     amin, amax = min(alphas), max(alphas)
     if amin < AO_MIN - 0.01 or amax > 1.001:
         fail(f'{name}: occlusion alpha {amin:.3f}..{amax:.3f} outside {AO_MIN}..1')
-    if amin > 0.97:
+    if amin > 0.97 and not (KIT == 'garage' and name == 'scaffold_tube'):     # (a tube in the air: nothing near it)
         fail(f'{name}: occlusion alpha all ones (nothing baked)')
     share_dark = sum(1 for a in alphas if a < 0.8) / len(alphas)
     # origin
@@ -666,6 +734,8 @@ for name, (mount, budget) in MODELS.items():
         rooms_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
     if KIT == 'outside':
         outside_facts(name, mount, me, mp, P, col, uv, lo, hi, size, ex, notes)
+    if KIT == 'garage':
+        garage_facts(name, o, mount, me, mp, P, col, uv, lo, hi, size, ex, notes)
     # card
     camax = None
     if cp:
@@ -719,6 +789,100 @@ for name, (mount, budget) in MODELS.items():
     print(f"{name:18s} {size[0]:6.3f},{size[1]:6.3f},{size[2]:6.3f} {lo[1]:6.3f} {tri_m:5d} {tri_c:5d}  "
           f"{','.join(map(str, sorted(ids))):12s} {amin:5.2f}..{amax:4.2f} {(camax if camax is not None else 0):6.3f}  "
           f"{' '.join(notes)} (alpha<0.8 on {share_dark:.0%} of corners)")
+
+def garage_riders():
+    """the courier as people.js seats him on a motor: people.glb's parts posed in `drive` (people_check's posing),
+    his origin at the motor's `seat`; his bottom on the cushion, his soles at the shield, his mittens round the grips,
+    nothing of him inside the motor."""
+    sys.argv = [sys.argv[0]]
+    sys.path.insert(0, HERE)
+    import people as PP
+    from mathutils import Matrix, Quaternion
+    pg = os.path.join(ROOT, 'assets', 'models', 'people.glb')
+    dd = open(pg, 'rb').read()
+    cl = struct.unpack('<I', dd[12:16])[0]
+    PJ = json.loads(dd[20:20 + cl])
+    PB = dd[20 + cl + 8:]
+    def acc(i):
+        a = PJ['accessors'][i]
+        bv = PJ['bufferViews'][a['bufferView']]
+        n = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        vals = struct.unpack_from('<%df' % (a['count'] * n), PB, bv.get('byteOffset', 0) + a.get('byteOffset', 0))
+        return [tuple(vals[k * n:(k + 1) * n]) for k in range(a['count'])]
+    an = next(a for a in PJ['animations'] if a['name'] == 'drive')
+    tr = {(PJ['nodes'][c['target']['node']]['name'], c['target']['path']): acc(an['samplers'][c['sampler']]['output'])[0] for c in an['channels']}
+    M = {}
+    for b in PP.BONES:
+        T = Vector(tr.get((b, 'translation'), PP.JOINT[b]))
+        q = tr.get((b, 'rotation'), (0, 0, 0, 1))
+        L = Matrix.Translation(T) @ Quaternion((q[3], q[0], q[1], q[2])).to_matrix().to_4x4()
+        M[b] = (M[PP.PARENT[b]] if PP.PARENT[b] else Matrix()) @ L
+    before = set(bpy.data.objects.keys())
+    bpy.ops.import_scene.gltf(filepath=pg)
+    look = ['head_short', 'torso_hoodie', 'arms_long', 'legs_long', 'hat_helmet', 'acc_satchel']     # (a courier, people.js UNIFORM)
+    pts = []
+    for ob in bpy.data.objects:
+        if ob.name in before or ob.name not in look:
+            continue
+        uv1 = ob.data.uv_layers[1].data
+        for p in ob.data.polygons:
+            for li, vi in zip(p.loop_indices, p.vertices):
+                b = PP.BONES[int((1.0 - uv1[li].uv[1]) * 16)]
+                pts.append((M[b] @ Matrix.Translation(-PP.joint_abs(b)) @ Vector(G(ob.data.vertices[vi].co)), b, ob.name))
+    return pts
+
+if KIT == 'garage':
+    rider = garage_riders()
+    for name in MOTORS:
+        o = objs.get(name)
+        if o is None:
+            continue
+        ex = dict(o.items())
+        seat = Vector(ex['seat'])
+        me = o.data
+        slot = {i: (s.material.name if s.material else '') for i, s in enumerate(o.material_slots)}
+        polys = [p for p in me.polygons if not slot.get(p.material_index, '').startswith('toy_shadow')]
+        vs = [Vector(G(v.co)) for v in me.vertices]
+        tree = BVHTree.FromPolygons(vs, [list(p.vertices) for p in polys])
+        rp = [(p + seat, b, n) for p, b, n in rider]
+        bottom = min(p.y for p, b, n in rp if b == 'torso' and n == 'torso_hoodie')
+        cushion = ex['cushion']
+        gx, gz, gf = ex['grip']
+        mit = {s: [p for p, b, n in rp if n == 'arms_long' and b == ('arm-left' if s > 0 else 'arm-right')] for s in (1, -1)}
+        far = {}
+        for s, ps in mit.items():
+            sh = max(ps, key=lambda p: abs(p.x))
+            c = sum(sorted(ps, key=lambda p: -abs(p.x))[:len(ps) // 4], Vector()) / (len(ps) // 4)
+            far[s] = (c - Vector((s * gx, gz, gf))).length
+        toes = max(p.z for p, b, n in rp if n == 'legs_long')
+        def ups(p):       # (faces over p: odd when p is inside a closed piece; a thin open plate, a windscreen, is never)
+            n, o = 0, p.copy()
+            while True:
+                hit = tree.ray_cast(o, Vector((0, 1, 0)), 5.0)
+                if hit[0] is None:
+                    return n
+                n += 1
+                o = hit[0] + Vector((0, 1e-4, 0))
+        deep, worst = 0, None
+        for p, b, n in rp:
+            hit = tree.find_nearest(p)
+            if hit[0] is None:
+                continue
+            d = (p - hit[0])
+            if d.dot(hit[1]) < 0 and d.length > deep and ups(p) % 2 == 1:
+                deep, worst = d.length, (n, b, tuple(round(v, 3) for v in p))
+        print(f"RIDER {name:18s} bottom {bottom - cushion:+.3f} over the cushion, mittens {far[1]:.3f} / {far[-1]:.3f} from the grips, "
+              f"toes {ex['shield'] - toes:+.3f} from the shield, deepest inside {deep:.3f} {worst or ''}")
+        report.setdefault(name, {}).update(rider=dict(bottom=round(bottom - cushion, 4), mittens=[round(far[1], 3), round(far[-1], 3)],
+                                                      toes=round(ex['shield'] - toes, 4), inside=round(deep, 4)))
+        if not -0.01 <= bottom - cushion <= 0.03:
+            fail(f'{name}: the rider\'s bottom {bottom - cushion:+.3f} m from the cushion (want resting on it)')
+        if max(far.values()) > 0.06:
+            fail(f'{name}: the rider\'s mittens {max(far.values()):.3f} m from the grips')
+        if not 0.0 <= ex['shield'] - toes <= 0.04:
+            fail(f'{name}: the rider\'s toes {ex["shield"] - toes:+.3f} m from the back of the leg shield')
+        if deep > 0.03:
+            fail(f'{name}: the rider dips {deep:.3f} m into the motor ({worst})')
 if KIT == 'front':     # the cakes under the dome: at each radius, lower than the glass there
     dome_y = lambda r: max([y for rd, y in DOME if rd >= r] or [0.0])
     for name, pts in CAKES:

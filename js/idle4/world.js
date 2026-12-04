@@ -18,6 +18,7 @@ import * as P from './plan.js';
 import { TOY, toyMat, toyMaterial, toyKit, toyify, toyShadow, toyBlob, toyRig, toyTick, toyLamps } from './toy.js';
 let buildToyWalls = null; // (toywalls.js: loaded only under ?look=toy, with the kits)
 let people = null; // (people.js: our own people, loaded only under ?look=toy, with the kits)
+let garage = null; // (garage.js: our own vehicles and mailbox, loaded only under ?look=toy, with the kits)
 
 const YAW = Math.PI / 4, ELEV = 0.76; // (looking from the front right, 44° down)
 const CH = 2.0; // character scale (Kenney mini characters, 0.8 tall → 1.6 m)
@@ -139,6 +140,8 @@ function own(kit, name) {
   }
   return src.clone(true);
 }
+// (toy look) the body of one of our own kits' pieces (its card left out): a geometry to draw in a material of its own
+const ownGeo = (kit, name) => { let geo = null; getNode(kit, name)?.traverse((o) => { if (!geo && o.isMesh && !/toy_shadow/.test(o.material?.name)) geo = o.geometry; }); return geo; };
 function plated(dish) {
   const g = new THREE.Group();
   g.add(food('plate', 0.34));
@@ -294,9 +297,14 @@ function wallSegments() {
 // ---------------------------------------------------------------- the view
 export async function createWorld(game, markerEl) {
   const G = () => game.G;
-  await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), loadKit('cars'),
+  await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), !TOY && loadKit('cars'),
     TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadKit('rooms'), TOY && loadKit('outside'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; }),
-    TOY && loadKit('people'), TOY && import('./people.js').then((m) => { people = m; })]); // (toy look: our own dining-hall, kitchen, front-of-house, back rooms' and surroundings' kits, the baked floors, the walls, the people)
+    TOY && loadKit('people'), TOY && import('./people.js').then((m) => { people = m; }),
+    TOY && loadKit('garage'), TOY && import('./garage.js').then((m) => { garage = m; })]); // (toy look: our own dining-hall, kitchen, front-of-house, back rooms' and surroundings' kits, the baked floors, the walls, the people, the vehicles)
+  // (toy look) our own vehicles and mailbox (garage.js): the couriers' motors, Victor's truck, the tour van; the kit
+  // didn't load: today's (the car kit fetched only then)
+  const toyRides = TOY && !!garage?.garageReady();
+  if (TOY && !toyRides) await loadKit('cars');
   // (toy look) the office, the staff room, the terrace and the bay: our own kit and the other kits' pieces they reuse,
   // all of them loaded; else today's furniture there
   const backKit = TOY && ['rooms', 'diner', 'kitchen', 'front'].every(hasKit);
@@ -576,7 +584,7 @@ export async function createWorld(game, markerEl) {
       : new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat(st.floor, w, d));
     fl.rotation.x = -Math.PI / 2; fl.position.set((R.x0 + R.x1) / 2, 0.005, (R.z0 + R.z1) / 2); fl.receiveShadow = true; fl.userData.room = room;
     g.add(fl); floors.push(fl);
-    box(w, 0.14, d, M('#6f6253'), (R.x0 + R.x1) / 2, -0.14, (R.z0 + R.z1) / 2, g, false);
+    if (!TOY) box(w, 0.14, d, M('#6f6253'), (R.x0 + R.x1) / 2, -0.14, (R.z0 + R.z1) / 2, g, false); // (toy look: left out: under the floor, never seen)
     const tags = new Set();
     const tag = (o, t) => { o.userData.tag = t; tags.add(t); return o; };
     FURNISH[room]?.(g, lv, G().rooms[room].it, tag);
@@ -1030,7 +1038,12 @@ export async function createWorld(game, markerEl) {
         const L = it[`st:${d.id}`];
         if (!L) {
           if (i === menu.length && S.capOf(G(), 'kitchen', `st:${d.id}`) > 0) {
-            const gh = new THREE.Mesh(boxGeo(2 * KST, KST, 2 * KST), SM({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
+            const ghost = SM({ color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false });
+            if (TOY && hasKit('kitchen')) { // (toy look: the kit's plain counter, as a ghost, on the floor)
+              const gh = new THREE.Mesh(ownGeo('kitchen', 'counter'), ghost); gh.position.set(P.STATION_X(i), 0, P.STATION_Z - 0.07); g.add(gh);
+              return;
+            }
+            const gh = new THREE.Mesh(boxGeo(2 * KST, KST, 2 * KST), ghost);
             gh.position.set(P.STATION_X(i), KST / 2, P.STATION_Z - 0.07); g.add(gh);
           }
           return;
@@ -1489,7 +1502,9 @@ export async function createWorld(game, markerEl) {
   }
   function puff(R, y = 0.2) { puffAt(R.x0 + 0.8 + Math.random() * (R.x1 - R.x0 - 1.6), R.z0 + 0.8 + Math.random() * (R.z1 - R.z0 - 1.6), y); }
   function puffAt(x, z, y = 0.2) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), puffMat.clone());
+    // (toy look: a cloud of soft lumps from our kit, one geometry for every puff, in the toy material)
+    const m = toyRides ? new THREE.Mesh(getNode('garage', 'puff').geometry, toyMaterial({ color: '#fbf3e2', transparent: true, opacity: 0.6, depthWrite: false }))
+      : new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), puffMat.clone());
     m.position.set(x, y, z); dyn.add(m); puffs.push({ m, t: 0 });
   }
 
@@ -1504,6 +1519,7 @@ export async function createWorld(game, markerEl) {
     for (let x = -16; x < w + 16; x += 16) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 8, h); c.lineTo(x + 16, 0); c.lineTo(x + 8, 0); c.fill(); }
   }, [Math.max(1, Math.round(len / 0.6)), 1]);
   function scaffold(room) {
+    if (toyRides) return toyScaffold(room);
     const R = P.ROOMS[room], g = new THREE.Group(), t = SCAF.t, h = SCAF.h;
     const x0 = R.x0 + SCAF.in, x1 = R.x1 - SCAF.in, z0 = R.z0 + SCAF.in, z1 = R.z1 - SCAF.in;
     const nx = Math.max(2, Math.round((x1 - x0) / SCAF.step)), nz = Math.max(2, Math.round((z1 - z0) / SCAF.step));
@@ -1522,6 +1538,31 @@ export async function createWorld(game, markerEl) {
     for (const z of [z0, z1]) tape(x1 - x0, (x0 + x1) / 2, z + (z === z1 ? 1 : -1) * (t / 2 + 0.01), 0);
     for (const x of [x0, x1]) tape(z1 - z0, x + (x === x1 ? 1 : -1) * (t / 2 + 0.01), (z0 + z1) / 2, Math.PI / 2);
     g.userData.dispose = () => { for (const o of own) o.dispose(); };
+    return g;
+  }
+  // (toy look) the same frame from our kit (garage.glb): mustard posts on chrome feet and mustard tubes (1 m in the kit,
+  // stretched) at today's places, the tape round the top the ruins' tape (outside.glb), three times as tall; merged into
+  // one mesh per material (two draws for the lot instead of one a tube), made when the work starts, let go when it ends
+  function toyScaffold(room) {
+    const R = P.ROOMS[room], tmp = new THREE.Group(), h = SCAF.h;
+    const x0 = R.x0 + SCAF.in, x1 = R.x1 - SCAF.in, z0 = R.z0 + SCAF.in, z1 = R.z1 - SCAF.in;
+    const nx = Math.max(2, Math.round((x1 - x0) / SCAF.step)), nz = Math.max(2, Math.round((z1 - z0) / SCAF.step));
+    const xs = Array.from({ length: nx + 1 }, (_, i) => x0 + (x1 - x0) * i / nx), zs = Array.from({ length: nz + 1 }, (_, i) => z0 + (z1 - z0) * i / nz);
+    const post = (x, z) => { const p = own('garage', 'scaffold_post'); p.position.set(x, 0, z); tmp.add(p); };
+    const tube = (kit, name, len, x, y, z, alongZ, sy = 1) => { const p = own(kit, name); p.position.set(x, y, z); p.scale.set(len, sy, 1); if (alongZ) p.rotation.y = Math.PI / 2; tmp.add(p); };
+    for (const x of xs) for (const z of [z0, z1]) post(x, z);
+    for (const z of zs.slice(1, -1)) for (const x of [x0, x1]) post(x, z);
+    for (const z of zs) tube('garage', 'scaffold_tube', x1 - x0 + 0.1, (x0 + x1) / 2, h, z, false);
+    for (const x of xs) tube('garage', 'scaffold_tube', z1 - z0 + 0.1, x, h + 0.1, (z0 + z1) / 2, true);
+    for (const z of [z0, z1]) tube('garage', 'scaffold_tube', x1 - x0, (x0 + x1) / 2, 1.1, z, false);
+    for (const x of [x0, x1]) tube('garage', 'scaffold_tube', z1 - z0, x, 1.1, (z0 + z1) / 2, true);
+    if (getNode('outside', 'junk_tape')) {
+      for (const z of [z0, z1]) tube('outside', 'junk_tape', x1 - x0, (x0 + x1) / 2, h - 0.22, z + (z === z1 ? 0.08 : -0.08), false, 3);
+      for (const x of [x0, x1]) tube('outside', 'junk_tape', z1 - z0, x + (x === x1 ? 0.08 : -0.08), h - 0.22, (z0 + z1) / 2, true, 3);
+    }
+    const g = new THREE.Group();
+    for (const m of mergeByMaterial(tmp)) g.add(m);
+    g.userData.dispose = () => { for (const m of g.children) m.geometry.dispose(); };
     return g;
   }
   let scaf = null; // { room, g, t, out }
@@ -1669,7 +1710,12 @@ export async function createWorld(game, markerEl) {
   }
 
   // ---------- Victor's food truck (a threat: on its way; failed: parked across the street), the tour van ----------
+  // (toy look: ours, garage.js: the truck in Victor's colours with its sign and the burger on its roof modelled, the
+  // van with its guests and luggage; their wheels turn as they drive)
+  const RIDE_OF = { delivery: 'food_truck', van: 'tour_van' };
   function vehicle(name, len, tint, sign) {
+    const r = toyRides && garage.makeRide(RIDE_OF[name]);
+    if (r) { r.root.visible = false; r.root.userData.ride = r; scene.add(r.root); return r.root; }
     const src = getNode('cars', name), g = new THREE.Group();
     if (!src) return g;
     const n = src.clone(true), b = new THREE.Box3().setFromObject(src), k = len / (b.max.z - b.min.z);
@@ -1684,7 +1730,7 @@ export async function createWorld(game, markerEl) {
     return g;
   }
   const truck = vehicle('delivery', 5.6, null, 'GRISTLE BURGER');
-  { const bg = food('burger', 1.3); bg.position.set(0, 2.9, -0.5); truck.add(bg); }
+  if (!toyRides) { const bg = food('burger', 1.3); bg.position.set(0, 2.9, -0.5); truck.add(bg); }
   const van = vehicle('van', 4.6, null, null);
   const LANE = { near: P.BUILDING.z1 + 6.3, far: P.BUILDING.z1 + 11.0 };
   const cars = [{ g: truck, x: -40, tx: -40 }, { g: van, x: 50, tx: 50 }];
@@ -1699,7 +1745,9 @@ export async function createWorld(game, markerEl) {
     for (const c of cars) {
       const d = c.tx - c.x, v = Math.abs(d) > 30 ? 40 : 14;
       if (!c.g.visible && c.tx > -39) { c.x = 50; c.g.visible = true; }
+      const x0 = c.x;
       c.x += Math.sign(d) * Math.min(Math.abs(d), v * dt);
+      if (c.g.visible && c.x !== x0) c.g.userData.ride?.roll(x0 - c.x); // (toy look: the wheels turn; they face -x)
       if (c.g.visible && c.tx <= -39 && c.x <= -39) c.g.visible = false;
       c.g.position.set(c.x, 0, c.z ?? LANE.near); c.g.rotation.y = -Math.PI / 2;
     }
@@ -1721,20 +1769,23 @@ export async function createWorld(game, markerEl) {
       if (s.role !== 'courier') continue;
       live.add(s.id);
       let w = bikes.get(s.id);
-      if (w && w.tier !== tier && !(s.st === 'work' && s.anim === 'ride')) { w.b?.root.removeFromParent(); w.rider?.dispose(); bikes.delete(s.id); w = null; }
+      if (w && w.tier !== tier && !(s.st === 'work' && s.anim === 'ride')) { w.b?.root.removeFromParent(); w.b?.dispose?.(); w.rider?.dispose(); bikes.delete(s.id); w = null; }
       if (!w) {
         const k = s.k % P.MOTORS;
         w = { b: null, tier, k, path: ridePath(k) }; bikes.set(s.id, w);
-        makeBike(tier, { char: CHARS[(s.id * 5 + 2) % CHARS.length], helmet: HELMETS[k], rider: !toyPpl }).then((b) => {
-          if (bikes.get(s.id) !== w) return;
-          if (TOY) { toyify(b.root); const bl = toyBlob(0.5 / 0.9, 0.4); bl.scale.z = 1.7; bl.renderOrder = -1; b.root.add(bl); } // (a soft contact shadow, along the motor)
-          if (toyPpl) { // (toy look: our courier on the seat, as vehicle.js seats today's rider: x 1.1, `drive`)
-            const r = people.makePerson(people.staffLook('courier', (s.id * 5 + 2) % 12, k)); r.obj.scale.setScalar(1.1);
+        const mount = (b) => {
+          if (bikes.get(s.id) !== w) { b.dispose?.(); return; }
+          if (TOY && !b.toy) { toyify(b.root); const bl = toyBlob(0.5 / 0.9, 0.4); bl.scale.z = 1.7; bl.renderOrder = -1; b.root.add(bl); } // (a soft contact shadow, along the motor)
+          if (toyPpl) { // (toy look: our courier on the seat, playing `drive`: on ours at the game's scale, his bottom on the cushion; on today's x 1.1, as vehicle.js seats its rider)
+            const r = people.makePerson(people.staffLook('courier', (s.id * 5 + 2) % 12, k)); r.obj.scale.setScalar(b.toy ? 1 : 1.1);
             if (b.seat) { r.obj.position.copy(b.seat.position); b.seat.parent.add(r.obj); } else { r.obj.position.set(0, 0.5, -0.1); b.model.add(r.obj); }
             r.play('drive', 0); w.rider = r;
           }
-          b.root.scale.setScalar(0.9); scene.add(b.root); w.b = b;
-        }).catch(() => {});
+          if (!b.toy) b.root.scale.setScalar(0.9);
+          scene.add(b.root); w.b = b;
+        };
+        if (toyRides) mount(garage.makeMotor(tier)); // (toy look: ours, garage.js, made at once: its card under it, its wheels turning)
+        else makeBike(tier, { char: CHARS[(s.id * 5 + 2) % CHARS.length], helmet: HELMETS[k], rider: !toyPpl }).then(mount).catch(() => {});
       }
       const b = w.b; if (!b) continue;
       const riding = s.st === 'work' && s.anim === 'ride', m = P.MOTOR_AT(w.k);
@@ -1756,7 +1807,7 @@ export async function createWorld(game, markerEl) {
       if (w.rider) { w.rider.obj.visible = riding; if (riding && show) w.rider.mixer.update(dt); }
       if (show) b.update(dt, speed, 0);
     }
-    for (const [id, w] of bikes) if (!live.has(id)) { w.b?.root.removeFromParent(); w.rider?.dispose(); bikes.delete(id); }
+    for (const [id, w] of bikes) if (!live.has(id)) { w.b?.root.removeFromParent(); w.b?.dispose?.(); w.rider?.dispose(); bikes.delete(id); }
   }
   // bags waiting on the shelf in the bay
   const bagViews = [];
@@ -1813,8 +1864,11 @@ export async function createWorld(game, markerEl) {
       if (!v) {
         const n = per[t.seat] = (per[t.seat] || 0) + 1, [x, z] = tipSpot(t, n - 1);
         const tg = new THREE.Group(); tg.position.set(x, 0, z);
-        for (let k = 0; k < 3; k++) cyl(0.09, 0.09, 0.035, coinMat, (k - 1) * 0.04, k * 0.035, (k % 2) * 0.03, tg, 12);
-        const bill = box(0.26, 0.012, 0.14, billMat, 0.12, 0, -0.08, tg, false); bill.rotation.y = 0.5;
+        if (toyRides) tg.add(own('garage', 'tip')); // (toy look: ours, three coins and a folded note in one piece)
+        else {
+          for (let k = 0; k < 3; k++) cyl(0.09, 0.09, 0.035, coinMat, (k - 1) * 0.04, k * 0.035, (k % 2) * 0.03, tg, 12);
+          const bill = box(0.26, 0.012, 0.14, billMat, 0.12, 0, -0.08, tg, false); bill.rotation.y = 0.5;
+        }
         dyn.add(tg);
         const mk = markers.add({ x, y: 0.55, z, cls: 'mk tipm', html: `<span class="tipb">${S.money(t.amount)}</span>`, onTap: () => game.collectTip(t.id) });
         v = { g: tg, mk, x, z, t: 0 }; tipViews.set(t.id, v);
@@ -1826,19 +1880,25 @@ export async function createWorld(game, markerEl) {
 
   // ---------- the mailbox by the front door (its flag is up when there's mail) ----------
   const MAILBOX = { x: 1.15, z: 23.65 };
-  const mailbox = new THREE.Group(); mailbox.position.set(MAILBOX.x, 0, MAILBOX.z); scene.add(mailbox);
-  cyl(0.05, 0.06, 0.75, M('#3a3f4a'), 0, 0, 0, mailbox, 8);
-  box(0.36, 0.3, 0.5, M('#c4302b', { roughness: 0.5 }), 0, 0.75, 0, mailbox);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.5, 14, 1, false, 0, Math.PI), M('#c4302b', { roughness: 0.5 }));
-  lid.rotation.set(Math.PI / 2, 0, Math.PI / 2); lid.position.set(0, 1.05, 0); lid.castShadow = true; mailbox.add(lid);
-  box(0.26, 0.2, 0.02, M('#1f2329'), 0, 0.82, 0.26, mailbox, false);
-  const flag = new THREE.Group(); flag.position.set(0.2, 0.95, -0.1); mailbox.add(flag);
-  box(0.03, 0.34, 0.03, M('#f2c230'), 0, 0, 0, flag); box(0.03, 0.12, 0.16, M('#f2c230'), 0, 0.22, 0.06, flag);
+  // (toy look: ours, garage.js: a cherry mailbox on a wooden post, its flag a part of it that turns about x)
+  const mailRide = toyRides ? garage.makeRide('mailbox') : null;
+  const mailbox = mailRide ? mailRide.root : new THREE.Group(); mailbox.position.set(MAILBOX.x, 0, MAILBOX.z); scene.add(mailbox);
+  let flag = mailRide?.parts[0], flagAxis = 'x';
+  if (!mailRide) {
+    flagAxis = 'z';
+    cyl(0.05, 0.06, 0.75, M('#3a3f4a'), 0, 0, 0, mailbox, 8);
+    box(0.36, 0.3, 0.5, M('#c4302b', { roughness: 0.5 }), 0, 0.75, 0, mailbox);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.5, 14, 1, false, 0, Math.PI), M('#c4302b', { roughness: 0.5 }));
+    lid.rotation.set(Math.PI / 2, 0, Math.PI / 2); lid.position.set(0, 1.05, 0); lid.castShadow = true; mailbox.add(lid);
+    box(0.26, 0.2, 0.02, M('#1f2329'), 0, 0.82, 0.26, mailbox, false);
+    flag = new THREE.Group(); flag.position.set(0.2, 0.95, -0.1); mailbox.add(flag);
+    box(0.03, 0.34, 0.03, M('#f2c230'), 0, 0, 0, flag); box(0.03, 0.12, 0.16, M('#f2c230'), 0, 0.22, 0.06, flag);
+  }
   const mailMk = markers.add({ x: MAILBOX.x, y: 1.75, z: MAILBOX.z, cls: 'mk mailm', html: '', onTap: () => game.openMailbox() });
   let mailKey = null;
   function syncMailbox(dt) {
     const n = S.unread(G());
-    flag.rotation.z += ((n ? 0 : -Math.PI / 2) - flag.rotation.z) * Math.min(1, dt * 6);
+    flag.rotation[flagAxis] += ((n ? 0 : -Math.PI / 2) - flag.rotation[flagAxis]) * Math.min(1, dt * 6); // (up with mail, else down)
     if (mailKey !== n) { mailKey = n; mailMk.el.innerHTML = `<span class="mailb ${n ? 'new' : ''}">✉${n ? `<b>${n}</b>` : ''}</span>`; }
   }
 
@@ -1864,13 +1924,15 @@ export async function createWorld(game, markerEl) {
   function burst(room) {
     const R = P.ROOMS[room];
     for (let i = 0; i < 18; i++) {
-      const m = new THREE.Mesh(boxGeo(0.12, 0.12, 0.04), new THREE.MeshBasicMaterial({ color: ['#ffcf3f', '#ff6fae', '#5bd13b', '#3fa9ff', '#ffffff'][i % 5] }));
+      const m = new THREE.Mesh(boxGeo(0.12, 0.12, 0.04), toyRides ? M(CONFETTI[i % 5], { gloss: 0.4 }) // (toy look: the palette's, in the toy material)
+        : new THREE.MeshBasicMaterial({ color: ['#ffcf3f', '#ff6fae', '#5bd13b', '#3fa9ff', '#ffffff'][i % 5] }));
       m.position.set((R.x0 + R.x1) / 2, 1.2, (R.z0 + R.z1) / 2); dyn.add(m);
       const a = i / 18 * Math.PI * 2;
       confetti.push({ m, vx: Math.cos(a) * (2 + Math.random() * 2), vz: Math.sin(a) * (2 + Math.random() * 2), vy: 4 + Math.random() * 3, t: 0 });
     }
   }
   const confetti = [];
+  const CONFETTI = ['#f0b93a', '#e0524a', '#5d9f4a', '#8fd3c3', '#fbf6ea']; // (toy look: mustard, cherry, leaf, mint, milk)
   function confettiTick(dt) {
     for (let i = confetti.length - 1; i >= 0; i--) {
       const c = confetti[i]; c.t += dt; c.vy -= 9 * dt;

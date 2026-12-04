@@ -4,9 +4,12 @@ The art direction for Ferdi's (`idle4.html`), tried next to today's look behind 
 Status (2026-12-04): the light, the material, the walls, every floor, the furniture of every room inside the building
 (the dining hall, the kitchen, the entrance, the cashier, the office, the staff room, the terrace and the courier bay),
 the junk and the bare floor of a room in ruins, the surroundings (the neighbouring buildings, the street, the alley,
-the far side of the street and the car park beyond the alley) and the people (every guest, every member of staff, the
-owner, the builder, the managers and the guests of note) are built (see "As built" at the end). The vehicles (the
-couriers' motors, Victor's truck, the tour van), the mailbox, the food and the interface art still come from today's kits.
+the far side of the street and the car park beyond the alley), the people (every guest, every member of staff, the
+owner, the builder, the managers and the guests of note) and the vehicles (the couriers' motors in their five tiers,
+Victor's food truck, the tour van) with the mailbox, the tips, the scaffolding and the dust puffs are built (see "As
+built" at the end). What the 3D scene still takes from today's kits under the flag is the food (plated, carried, on the
+stations, the dishes left on tables, the delivery bags) and the kitchen's dish pictures; the interface art is today's
+("What is still not ours", under "As built").
 Today's look is Kenney and KayKit kit models at three scales, flat canvas floors, a sun that sits behind the camera
 and painted interface art on top: it reads as an asset-kit prototype. The toy look replaces it with one hand-made
 miniature: a 1950s family diner built like a soft vinyl toy set, with our own models, surfaces, light and shader.
@@ -137,6 +140,10 @@ In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY`
   reads it through a 1 × 16 emissive map (`toyOutside` in `world.js`) and deals the window slots out afresh each night
   (`nightWindows`, from the day's number): about four in ten bright, two dim, one a television's mint, the rest dark, so
   a different set of windows is lit every night.
+  In the garage kit (`garage.glb`) it holds a face's PART as `(part + 0.5) / 16` in glTF's v (Blender's v is 1 minus
+  that): 0 the body, 1.. what turns (a wheel, an axle's two wheels, the mailbox's flag). The node's extras `parts` give
+  each part's pivot (`[x, y, z]`, glTF axes); every part turns about x. `garage.js` makes one skinned mesh of a model,
+  a bone per part.
 
 | id | Surface | Look |
 |---|---|---|
@@ -221,6 +228,22 @@ In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY`
   `junk_weeds` (no card), `junk_tape` (1 m, no card, origin at its middle). Long pieces (the neighbours whose foot is
   seen, the curb, the low wall) have strips instead of the round card: rows out from the foot at fixed strengths, as the
   walls' floor strips, open at a module's ends so the run's strip has no seams.
+- The sixth set, the vehicles and the small things the game made of primitives (`assets/models/garage.glb`, built by
+  `tools/blender/garage.py`, which imports the other kits' code the same way; `js/idle4/garage.js`), at today's sizes and
+  places (world.js `vehicle`, `syncBikes`, the mailbox, `syncTips`, `puffAt`, `scaffold`). Every model is a `Rig`: its
+  faces carry their part in `TEXCOORD_0.v` (above) and, where something turns, the extras `parts` its pivots. The motors
+  `motor_rustbucket`, `motor_zippy`, `motor_vespetta`, `motor_volt`, `motor_viper` (the game's five tiers, `TIERS`): front
+  +Z, origin on the ground midway between the axles (+-0.56 m), parts 1 the front wheel, 2 the rear (a wheel's pivot height
+  is its radius), extras `seat` (where the courier's origin goes, `[0, 0.6, -0.22]`: people.js seats him there at scale 1,
+  playing `drive`), `cushion` (0.555, the saddle's top under his bottom), `grip` (`[0.296, 0.767, 0.005]`: x, y, z of the
+  right grip, mirrored; his mittens round it), `shield` (0.13: the back face of the leg shield, his soles 1 cm behind it).
+  `food_truck` (Victor's) and `tour_van`: front +Z, parts 1 and 2 the front and the rear axle (both wheels of an axle one
+  part), 5.6 and 4.6 m long as today's; this camera only ever sees their +x side and their back (they face -x in the
+  street), so the truck's hatch and lettering and the van's windows are on +x. `mailbox`: its door +Z (to the street), part
+  1 its flag on the +x side, modelled up; the game turns it to -90 degrees about x when there is no mail. `tip` (stands on
+  the floor), `puff` (no card, origin at its middle), `scaffold_post` (2.56 m, SCAF.h + its cap), `scaffold_tube` (1 m
+  along x, no card, stretched by the game). Victor's colours (the rival palette, below) are allowed on `food_truck` only, the
+  people's skin and hair on the tour van's guests only.
 - Under each model a contact-shadow card: a second primitive or child mesh with a material named `toy_shadow`,
   flat on the floor at y = 0.012, `COLOR_0.rgb` white and `COLOR_0.a` the shadow strength (0 at the rim, at most 0.5
   under the model), baked from the model's own occlusion of the floor. A card is a fan of about 50 triangles: its
@@ -413,7 +436,24 @@ scratch folder named in each task.
   1.5 m/s, the guests' pace), so the steps keep up with the floor. Culled off screen (a fixed bounding sphere: today's
   characters are never culled). Seated, in the desk chair, on the benches and the terrace's chairs as today (SIT, the
   kit seats' `kitSeat` hiding the blob).
-- Characters and motors carry a `toyBlob()` (ours r 0.3 m). A character's blob is hidden while they sit on a kit chair
+- The vehicles and the small things (`garage.js` and the kit `garage`, loaded with the other kits; if either fails,
+  today's are used and only then is today's car kit fetched): each a skinned mesh of one draw (a bone per turning part)
+  and its baked card, at the game's scale. The couriers' motors (`garage.makeMotor(tier)`, made at once, not
+  asynchronously as `makeBike`): one per courier in the bay at `MOTOR_AT`, riding `ridePath` as today, its wheels turning
+  with its speed (`update(dt, speed)`, `makeBike`'s, without the lean and the springs, which do not show at this zoom);
+  the courier sits on the `seat` at scale 1 (today's rider x 1.1 on a motor x 0.9). A motor of the old tier is dropped
+  (its bones' texture freed) and one of the new made when the tier changes, as today. Victor's truck and the tour van:
+  made once, hidden until their event, driven along the street as today (`vehiclesTick`), their wheels turning with the
+  distance they cover; the truck's sign, lettering and burger are modelled (no sign planes, no food kit burger). The
+  mailbox: ours at today's place, its flag eased up and down about x (today's about z). The tips: `tip` (three coins and a
+  note in one piece) instead of four meshes. The dust puffs: one shared `puff` geometry in a see-through toy material of
+  its own each (it fades), instead of a new sphere geometry a puff. The scaffolding round a room being worked on
+  (`toyScaffold`): `scaffold_post` and stretched `scaffold_tube` at today's places, the outside kit's `junk_tape` three
+  times as tall round its top, merged into one mesh per material (two draws), made when the work starts and freed when it
+  ends. The confetti of a finished room: the palette's mustard, cherry_lt, leaf, mint_lt and milk in the toy material
+  (one material a colour, not one a piece). The see-through ghost where the next station can go: the kitchen kit's
+  plain `counter` (today's a box). The slab under each room's floor (never seen) is left out.
+- Characters (and today's motors) carry a `toyBlob()` (ours r 0.3 m); our motors have their baked card. A character's blob is hidden while they sit on a kit chair
   or a kit bench (the dining hall's, the entrance's, the terrace's, the owner's desk chair). Today's room-glow planes and
   lamp pools are hidden: the lamps light the rooms themselves.
 
@@ -710,6 +750,75 @@ the mittens are either side of the hold point; every hat clears the hair it is w
 no hair vertex outside its shell between its corners: a ray from the head's middle) and no peak hides the eyes from
 the camera.
 
+### The garage kit as built (`tools/blender/garage_build.sh` rebuilds, checks and renders it, about 2 minutes)
+
+Toy scooters, a villain's food truck, a friendly minibus and a few small things, in the kits' language: soft slabs swept
+from a silhouette with every edge rounded, chunky round wheels, lamp glass for every lamp (the headlamps, the tail lamps,
+the truck's lettering and the light in its hatch, the volt's strips glow at night through the material's own glow; no
+lights are added), stickers (flat polygons) for stripes, bands and stars. Each motor is built round the courier as people.py
+poses him in `drive`, whose legs stick straight out at the seat's height and whose hands reach only 0.23 m forward: so the
+leg shield stands right in front of his soles (the step-through toy scooter's shield doubles as his footrest), the bars
+sweep back from the headset over the shield to grips inside his mittens, the box stands on a rack behind him low enough to
+clear his helmet. The five tiers are told apart first by their colour and their box (what shows round the rider from this
+camera), then by gloss, chrome and lamps: a dull mismatched moped with a taped cardboard box, a mint plastic scooter, the
+classic cherry one with chrome and whitewalls, a white electric one with glowing mint strips and a silver lid, a glossy ink
+sports scooter with cherry fairings, twin lamps, a smoked windscreen, chrome exhausts and a big box with a mustard star.
+12 models, 15.8k triangles (and 0.6k in cards), 140 KB.
+
+Victor's colours (garage.py `RIVAL`, on his truck only; the kit check refuses them anywhere else): a deep plum and a sour
+lime, the villain's pair, apart from Ferdi's cherry, cream and mint and still a soft toy's colours.
+
+| Colour | light | base | dark | Used for |
+|---|---|---|---|---|
+| rival_plum | `#8a5aa3` | `#663a80` | `#43264f` | the body, the skirt and the doors, the sign board, awning stripes |
+| rival_lime | `#dbe36c` | `#b9c63a` | `#7f8c22` | bands, hubs, the hatch's frame, the lettering (lamp glass), awning stripes |
+
+| model | size x, y, z (m) | triangles + card |
+|---|---|---|
+| `motor_rustbucket` (cream_dk body with rust patches, a mint_dk shield off another bike, a dented stone fender, a taped saddle, one dull lamp, a cardboard box with tape and a label) | 0.73, 0.99, 1.83 | 1790 + 60 |
+| `motor_zippy` (mint, a milk stripe and shield, a fly screen over a round lamp, a mint_lt box with a mint_dk lid) | 0.73, 1.02, 1.84 | 1430 + 60 |
+| `motor_vespetta` (cherry, full side panels, a cream shield inside with a chrome edge and horn grille, two round mirrors, whitewalls, a leather saddle with cream piping, a cherry box with a cream band and lid) | 0.73, 1.12, 1.87 | 1586 + 60 |
+| `motor_volt` (milk with chrome_lt panels, mint lamp-glass strips round the shield and along the body and the box, twin lamps, a clear windscreen, mint disc wheels, a milk box with a silver lid and a mustard bolt) | 0.73, 1.10, 1.88 | 1608 + 60 |
+| `motor_viper` (ink with cherry fairings and a mustard pinstripe, wide wheels on chrome hubs, twin lamps under a smoked windscreen, mirrors, chrome twin exhausts and a grab rail, a backrest, an ink box with a cherry lid, a mustard star and chrome rails) | 0.73, 1.19, 1.93 | 1962 + 60 |
+| `food_truck` (a rounded plum cab with a scowl of chrome grille and lidded lamps, a tall kitchen box with lime bands; on +x the hatch, lit inside, a chrome counter with ketchup and mustard, a striped awning, a menu; on the roof GRISTLE BURGER in lime lamp-glass letters and the burger mascot, scowling; GB and the tail lamps on its back doors) | 2.66, 3.29, 5.91 | 4134 + 76 |
+| `tour_van` (mint under cream_lt, a cream V on its nose, round lamps, chrome bumpers; four windows along +x with a guest in each, a back window; a roof rack with five suitcases strapped on, a TOURS board) | 1.91, 2.68, 4.88 | 2218 + 80 |
+| `mailbox` (a cherry box with a round top on a wooden post and a stone foot, a cherry_dk door with a chrome latch, a milk envelope on its side, the mustard flag) | 0.41, 1.22, 0.58 | 578 + 50 |
+| `tip` (three mustard coins askew, a folded leaf note with a milk band) | 0.43, 0.11, 0.28 | 218 + 40 |
+| `puff` (four soft lumps of cream_lt) | 0.76, 0.57, 0.54 | 80 |
+| `scaffold_post` (a mustard tube on a chrome foot, chrome couplers at 1.1 m and the top) | 0.22, 2.56, 0.22 | 172 + 40 |
+| `scaffold_tube` (mustard, 1 m along x) | 1.00, 0.09, 0.09 | 28 |
+
+`tools/blender/diner_check.py --kit garage` checks the contract (as for the other kits, Victor's colours allowed on his
+truck and the people's skin and hair on the van's guests, the tube's occlusion allowed to be all open: nothing is near a
+tube in the air), the parts (one a face, a pivot each, every wheel round its axle with its radius the axle's height, on the
+ground), the motors' width (the bay's slots are 1.45 m apart), length and extras, today's lengths for the truck and the van,
+the mailbox's height and its flag's pivot, the tip's, the puff's and the scaffolding's sizes; and it seats the courier
+(people.glb's head, hoodie, long sleeves, trousers, helmet and satchel, posed in `drive` as people_check poses them) on
+every motor: his bottom on the cushion (0.000 m on all five), his mittens round the grips (their middles 0.042 m from the
+grip line), his toes 0.010 m behind the shield, nothing of him more than 0.013 m inside the motor (a mitten round a grip's
+end; a point counts as inside when the nearest face looks away from it and an odd number of faces lie over it, so a thin
+open windscreen in front of the helmet does not). `tools/blender/diner_render.py --kit garage` renders the cells with the
+vehicles turned as the game turns them (the motors' fronts to +x as parked in the bay, the truck and the van to -x).
+
+### What is still not ours under the flag
+
+An inventory of every mesh in the main scene under `?look=toy`, by where its geometry comes from (every kit's nodes, every
+primitive geometry, our merged meshes), over the built-up game (the standard state, couriers riding on every motor tier,
+the bags, the truck coming and parked, the van, the critic, the star, the inspector, mail, a room being worked on, night)
+and over a new game stepped up item by item (the ruins, their clearing, every level of every room, dirty tables, tips,
+plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
+
+- The food (its own later step, "food props and dish pictures"): the food kit's dishes plated on the tables and carried
+  by the waiters (`plated`: a plate and the dish), the food on the kitchen's stations and on the pass, the dirty plates
+  left on tables (the food kit's plate and cup, three crumbs as sphere primitives), the delivery bags on the bay's shelf
+  and in a courier's hands (the food kit's `bag`).
+- The kitchen's dish pictures: a cylinder post and a picture plane (MeshBasic, the dish's painted picture) per station.
+- Effects that stay code-built, in the toy material and the palette: the confetti of a finished room (box primitives) and
+  the glow discs round the lamps at night (MeshBasic, additive, as before).
+- Nothing else: the vehicles, the mailbox, the tips, the scaffolding and its tape, the dust puffs and the next
+  station's ghost are ours; the room slab under each floor (a primitive never seen) is gone. The inventory run again on
+  the finished work finds exactly the food, the dish pictures and these effects.
+
 ### Checks to repeat after every step
 
 - Today's look is unchanged: the old look in the worktree against `git archive origin/main`, people and plates
@@ -727,6 +836,26 @@ the camera.
   going (seven rounds of 90 s, about 1,300 guests through, staff hired and leaving, the events, couriers on their motors):
   the geometries level off at 223 to 224, the textures at 245 and the heap at about 41.7 MB (today's toy look over the
   same: 211, 429 and 46.9 MB).
+- After the vehicles: today's look against main, 0 pixels in the full view, the bay (level 0), the street, the low tier
+  and a state with the bay done up, its couriers' motors parked and Victor's truck parked across the street (today's
+  motors and truck in the picture; couriers riding cannot be frozen: today's motors bob and turn their wheels with the
+  frame's time). Without the flag neither garage.js nor garage.glb is requested; with it neither today's car kit
+  (kit-cars.glb) nor the courier game's vehicles.glb is, couriers, the truck and the van included.
+  `tools/blender/garage_build.sh` passes and rebuilds byte-identically; the other kits' checks and people_check pass
+  and their files are unchanged. Memory over eight rounds of 60 s (an event each round, the truck coming and parked or
+  the van, the motors' tier changed every round so every motor is dropped and made again, a courier hired or leaving, a
+  room worked on with its scaffolding and dust): the geometries level off at 203, the textures at 251 to 253 (a bone
+  texture per skeleton), the heap at 39.6 MB, the programs at 15. Cost, 8 s after the setup with the people in, toy
+  look before the vehicles against after (medium; low): the standard full view 465 draws and 282.7k triangles against
+  433 and 286.9k (305 and 149.4k against 287 and 150.8k: the room slabs gone, the mailbox one draw, the tips one piece;
+  the people vary by up to 2k); the bay at level 5 with five couriers' motors parked (the top tier) 548 and 277.9k
+  against 316 and 264.7k, the motors alone 225 draws and 34.2k against 15 and 19.9k (low: 258 and 111.9k against 147
+  and 105.0k, the motors 115 and 17.2k against 10 and 10.1k): a motor is three draws (two on low) and about 2k
+  triangles against today's 45 and 3.4k; the street with the truck parked and the van at its stop 500 and 354.1k
+  against 466 and 362.8k (low 221 and 137.8k against 208 and 143.8k), the truck 16 draws and 5.5k against 3 and 8.3k
+  (low 9 and 2.8k against 2 and 4.2k: more triangles than today's while it is on screen), the van 10 and 4.2k against 3
+  and 4.5k, the mailbox 11 and 0.3k against 3 and 1.2k. Shader programs unchanged (13 in the full view; the motors use
+  the people's skinned kit program).
 - Cost in the full view (the standard state: the bay at level 0), toy against today's look. Medium tier: 385 draw
   calls against 1075, 228.5k triangles against 145k, 12 shader programs. Low tier: 257 against 606, 125.7k against 72k.
   (The people in the shot vary from run to run by a few draws and up to 2k triangles: compare the groups.)
@@ -815,8 +944,7 @@ the camera.
   television, the staff room's television and plant, the bay's tyres stand behind walls from this camera, and the bay's
   kiosk and the office's plant mostly do (as today's); the owner's chair is mostly under the owner. The right string
   light post stands in the alley's planter (where today's pole stood). The uniform and helmet racks are small and busy
-  from this camera. The courier bay looks empty until couriers are hired: its motors are today's vehicles (the
-  characters' and vehicles' turn), and nothing of ours stands where they park.
+  from this camera. The courier bay looks empty until couriers are hired; then our motors park there (the garage kit).
 - The surroundings: the neighbours are built only as this camera sees them (their fronts, +x sides and roofs; no -x or
   back faces, no windows where a nearer wall or roof hides them), so a camera that turned would see them bare. The
   things on their roofs make some taller than today's boxes (`block_3`'s water tank tops out at 12.8 m against today's
@@ -830,16 +958,32 @@ the camera.
 - The edges: the car park and the far side fill the plot right of the alley and the far side of the street. Beyond them
   (right of the car park, left of the deli, behind the park's two rows of trees) the ground is still the plain pavers and
   gravel, which the camera reaches only zoomed out or panned to its limits. The far side has no lamps: at night it stays
-  in the sky's lilac. The cars are our own toy cars, not today's car kit; the truck and the van are still today's.
+  in the sky's lilac. The cars are our own toy cars, not today's car kit, and so are the truck and the van (the garage
+  kit: chunkier and more detailed than the two parked cars, in the same language; the cars were left as they are).
 - The festoon (20 cm bulbs, a deeper sag, pennants) reads as a festoon in the full view now, though still a thin one;
   at night the bulbs are clearly lit. The glow discs round the lamps at night are the one thing outside the toy material
   (MeshBasic, additive, as today's lamp spheres), hidden by day.
-- The mailbox by the front door is still today's red box with its flag (it carries the game's mail and its marker): with
-  the characters or the interface. A ruin's junk costs about three draws a piece, as today's pieces did (a ruin is a
-  passing state).
+- A ruin's junk costs about three draws a piece, as today's pieces did (a ruin is a passing state).
+- The vehicles: the courier's legs stick straight out at the seat's height and his hands reach only 0.23 m forward (the
+  people's `drive`, a vinyl toy's joints), so every motor puts its leg shield right in front of his soles and its grips
+  close behind the shield: a step-through toy scooter, with a short reach and a tall shield, rather than a real one. The
+  rider's head (0.86 m with the helmet) hides most of the motor's front and seat from above while he rides: the tiers are
+  told apart mostly by the colour of the body and the box round him. The motors keep `makeBike`'s riding without its lean
+  and springs (they do not show at this zoom). The truck and the van are built only as this camera sees them (they always
+  face -x in the street): the truck's hatch, awning, menu and lettering are on its +x side, the van's guests on its +x
+  windows, their -x sides plain; a camera that turned would see that. The truck costs more triangles than today's while
+  it is on screen (it casts its shadow on the road: without it, it looked pasted on), far fewer draws. The burger on its
+  roof is a sign (a burger mascot with a
+  scowl), in the food's colours, as the brief asked, not the food kit's. The van's guests are flat stickers in its windows
+  (the kit material is opaque: no see-through glass); they do not get out of the van: the tour's guests walk in from the
+  van's stop, as today. The wheels turn (the skinned parts) but the truck and the van do not steer. A bone texture each for a
+  motor, the truck, the van and the mailbox (one per skeleton, as each person has). The confetti stays code-built boxes (in the
+  palette now) and the lamps' glow discs stay MeshBasic, as before.
 
 ### Roll-out order
 
-Done: the people (2026-12-04). Remaining: the vehicles (the couriers' motors, Victor's food truck, the tour van), with
-the mailbox by the door; the food (what is plated, carried and on the stations) and the kitchen's dish pictures; the
-interface art (the faces, the mini games' and the cook-offs' pictures, which show people painted, not modelled).
+Done: the people (2026-12-04); the vehicles (the couriers' motors, Victor's food truck, the tour van) with the mailbox by
+the door, the tips, the scaffolding, the dust puffs (2026-12-04). Remaining: the food props and the dish pictures (what is
+plated, carried and on the stations, the dishes left on tables, the delivery bags; the kitchen's dish pictures and their
+posts); the interface art (the faces, the mini games' and the cook-offs' pictures, which show people painted, not
+modelled).

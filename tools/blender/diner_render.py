@@ -23,6 +23,8 @@ their alpha.
   imports the dining, kitchen and front kits, whose pieces these rooms reuse) renders DIR/hall.png (the office),
   DIR/hall2.png (the staff room and the courier bay) and DIR/hall3.png (the terrace) at their top levels, laid out as
   world.js lays them out.
+  --kit garage (assets/models/garage.glb): the vehicles turned as the game drives and parks them (the motors' fronts to
+  +x as in the bay, the truck and the van to -x as in the street), the rest as they stand, on the pavement's cream.
   --kit outside (assets/models/outside.glb): the surroundings' pieces on the pavement's cream; --sets renders DIR/hall.png
   (the pavement and the street in front of the terrace), DIR/hall2.png (the seven neighbours round a stub of the
   building) and DIR/hall3.png (the courier bay at level 0 with its junk, as world.js ruins() lays it out).
@@ -214,7 +216,7 @@ fn, fl_ = fm.node_tree.nodes, fm.node_tree.links
 ck = fn.new('ShaderNodeTexChecker')
 ck.inputs['Scale'].default_value = 80.0 if KITNAME == 'kitchen' else 40.0
 ck.inputs['Color1'].default_value = lin('#f3e6cf')
-ck.inputs['Color2'].default_value = lin({'kitchen': '#fbf6ea', 'front': '#fbf3e2', 'rooms': '#fbf3e2', 'outside': '#f3e6cf'}.get(KITNAME, '#4a4856'))
+ck.inputs['Color2'].default_value = lin({'kitchen': '#fbf6ea', 'front': '#fbf3e2', 'rooms': '#fbf3e2', 'outside': '#f3e6cf', 'garage': '#f3e6cf'}.get(KITNAME, '#4a4856'))
 tco = fn.new('ShaderNodeTexCoord')
 fl_.new(tco.outputs['UV'], ck.inputs['Vector'])
 fl_.new(ck.outputs['Color'], fn['Principled BSDF'].inputs['Base Color'])
@@ -384,6 +386,16 @@ def staged(name):
             extra += [copy('light_post', -8.0), copy('light_post', 8.0)]
         if name.startswith('chair_bistro'):
             o.rotation_euler = (0, 0, math.pi / 2)          # (facing +x, as the left chair of a table)
+    if KITNAME == 'garage':      # (as the game turns them: a parked motor's front to +x, the truck and the van to -x)
+        if name.startswith('motor'):
+            o.rotation_euler = (0, 0, math.pi / 2)
+        if name in ('food_truck', 'tour_van'):
+            o.rotation_euler = (0, 0, -math.pi / 2)
+        if name == 'puff':
+            o.location = (0, 0, 0.6)
+        if name == 'scaffold_tube':
+            o.location = (0, 0, 1.1)
+        bpy.context.view_layer.update()     # (the turn in its matrix before the camera is fitted round it)
     if KITNAME == 'outside' and name == 'junk_tape':         # (across a door, as the game hangs it)
         o.location, o.rotation_euler = (0, 0, 0.94), (0.0, -0.15, 0.0)
         if name in ('safe', 'armchair', 'low_table'):
@@ -398,7 +410,7 @@ if not SETS:
     for name in names:
         o, extra = staged(name)
         o.hide_render = False
-        fit([o], 0.7 if name == 'table_setting' else 0.86, (RES, RES))
+        fit([o], 0.7 if name == 'table_setting' or (KITNAME == 'garage' and o.dimensions.length > 1.5) else 0.86, (RES, RES))   # (a vehicle: clear of the inset)
         render(os.path.join(OUTD, f'cell-{name}.png'), RES)
         # the same at a phone's 45 px per metre, centred on the model
         pts = corners([o])
