@@ -605,8 +605,8 @@ elif KITNAME == 'outside':
     z1 = 23.0
     stub((14.0, -(z1 + 8.6), -0.025), (70.0, 9.0, 0.01), '#2b2a33')                 # (the asphalt)
     stub((19.5, -20.0, 0.25), (17.0, 6.0, 0.5), '#b5693a')                         # (the terrace, a stub)
-    for x, k in ((9.0, 1), (24.5, 0)):
-        at('tree_round' if k else 'tree', x, z1 + 3.4, 0, k * 1.7)
+    for x, name, k in ((9.0, 'tree', 1), (24.5, 'tree_slim', 2)):
+        at(name, x, z1 + 3.4, 0, 0.6 + k * 1.7)
     at('street_lamp', 17.0, z1 + 3.7)
     at('hydrant', 6.0, z1 + 3.55, 0, 0.3)
     at('bench_street', 21.0, z1 + 3.3)
@@ -629,6 +629,16 @@ elif KITNAME == 'outside':
     for k in range(11):
         at('low_wall_end' if k == 10 else 'low_wall', 32.2, 1.0 + 2 * k, 0, -H2)
     at('dumpster', 30.2, 1.4)
+    stub((39.5, -11.2, -0.02), (13.5, 20.4, 0.01), '#beb1a0')                     # (the car park's concrete)
+    for x0, x1 in ((33.2, 37.9), (41.6, 46.0)):
+        for k in range(6):
+            o = at('lane_dash', (x0 + x1) / 2, 6.0 + 2.6 * k, -0.008)
+            o.scale = ((x1 - x0) / 2.2, 0.55, 1.0)
+    at('car', 35.4, 9.9, 0, -H2)
+    at('car_2', 43.9, 15.1, 0, H2)
+    at('parking_sign', 38.05, 21.75, 0, -0.5)
+    for x in (34.95, 44.95):
+        at('garden_wall', x, 22.05)
     at('bike_rack', -3.0, z1 + 3.35, 0, H2)
     for x in (-8.9, -1.4):
         at('deli_planter', x, z1 - 0.5)

@@ -2,9 +2,12 @@
   "asphalt": {"file": "asphalt.webp", "metres": [8, 8]},
   "carpet": {"file": "carpet.webp", "metres": [2, 2]},
   "checker": {"file": "checker.webp", "metres": [4, 4]},
+  "concrete": {"file": "concrete.webp", "metres": [4, 4]},
   "deck": {"file": "deck.webp", "metres": [4, 4]},
+  "gravel": {"file": "gravel.webp", "metres": [4, 4]},
   "pavers": {"file": "pavers.webp", "metres": [4, 4]},
   "planks": {"file": "planks.webp", "metres": [4, 4]},
+  "screed": {"file": "screed.webp", "metres": [8, 8]},
   "terrazzo": {"file": "terrazzo.webp", "metres": [4, 4]},
   "tile": {"file": "tile.webp", "metres": [4, 4]}
 }

@@ -766,14 +766,15 @@ def build_light_post():
     return m
 
 STRING_SPAN = 16.0   # between the two posts (today's poles at x 11.6 and 27.6)
-STRING_SAG = 0.3
+STRING_SAG = 0.42
 BULBS = [12.0 + 0.9 * i - 19.6 for i in range(18)]    # today's bulbs: from x 12 every 0.9 m (the span's middle at 19.6)
 
 def build_string_lights():
     """the terrace's festoon: a thin wood_dk cable sagging between the posts' hooks (its ends at y = 0, the origin between
-    them; on the deck's own colour, it doesn't cut across it), eighteen big round bulbs of lamp glass, warm white and
-    mustard by turns, on ink_lt sockets: a string of lamps by day, lit at night (the game keeps it out of the shadow
-    pass)."""
+    them; on the deck's own colour, it doesn't cut across it), eighteen big round bulbs of lamp glass (20 cm), warm white
+    and mustard by turns, on ink_lt sockets, and between them small pennants of cloth, mint and cream by turns (their face
+    to the camera): it reads as a festoon by day at the full view's zoom (bulbs alone read as a dotted line), lit at
+    night (the game keeps it out of the shadow pass)."""
     m = Model('string_lights', mount='ceiling', card=False)
     L = STRING_SPAN / 2 - 0.05
     sag = lambda x: -0.02 - STRING_SAG * (1.0 - (x / L) ** 2)     # (the cable's top at y = 0 where it is hooked)
@@ -782,10 +783,16 @@ def build_string_lights():
     for k, x in enumerate(BULBS):
         z = sag(x)
         m.add(mv(lathe([(0.03, -0.075), (0.032, -0.03), (0.016, 0.0)], 4, cap0=False, cap1=False), (x, 0, z)), 'ink_lt', ID_CLAY)
-        m.add(mv(lathe([(0.0, -0.25), (0.064, -0.232), (0.085, -0.17), (0.067, -0.106), (0.033, -0.072)], 5, cap0=False, cap1=False), (x, 0, z)),
+        m.add(mv(lathe([(0.0, -0.29), (0.077, -0.268), (0.102, -0.196), (0.08, -0.12), (0.033, -0.072)], 5, cap0=False, cap1=False), (x, 0, z)),
               ('cream_lt', 'mustard')[k % 2], ID_LAMP)
+    for k, (a, b) in enumerate(zip(BULBS[:-1], BULBS[1:])):       # the pennants, hanging from the cable between the bulbs
+        a, b = a + 0.17, b - 0.17
+        c = (a + b) / 2
+        bm = bmesh.new()
+        bm.faces.new([bm.verts.new(V(p)) for p in ((a, -0.012, sag(a) - 0.01), (c, -0.012, sag(c) - 0.25), (b, -0.012, sag(b) - 0.01))])
+        m.add(bm, ('mint', 'cream_lt')[k % 2], ID_CLOTH)
     m.extras = dict(span=STRING_SPAN, sag=STRING_SAG, bulbs=len(BULBS), hook=-0.02,
-                    bulbs_at=[gl(V((x, 0, sag(x) - 0.17))) for x in BULBS])     # (each globe's centre: the game's glow at night)
+                    bulbs_at=[gl(V((x, 0, sag(x) - 0.196))) for x in BULBS])     # (each globe's centre: the game's glow at night)
     m.ao.update(dist=0.1)
     m.centre = False
     return m

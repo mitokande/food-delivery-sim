@@ -29,6 +29,9 @@ const SURFACES = {
   carpet: { metres: [2, 2], px: [256, 256], q: 82 },
   pavers: { metres: [4, 4], px: [512, 512], q: 80 },
   asphalt: { metres: [8, 8], px: [512, 512], q: 76 },
+  screed: { metres: [8, 8], px: [1024, 1024], q: 80 }, // (rooms are 7 to 14 m: a short repeat's cracks would show it)
+  concrete: { metres: [4, 4], px: [512, 512], q: 80 },
+  gravel: { metres: [4, 4], px: [512, 512], q: 78 },
 };
 
 const args = process.argv.slice(2);

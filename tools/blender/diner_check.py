@@ -97,9 +97,10 @@ ROOMS = {
 # 'free' = no surface (the tape across a door: origin at its middle), 'rug' = flat on the asphalt)
 OUTSIDE = {
     **{f'block_{k}': ('block', 2600 if k in (3, 5, 7) else 1400) for k in range(1, 8)},
-    'tree': ('floor', 330), 'tree_round': ('floor', 330), 'street_lamp': ('floor', 400), 'curb': ('strip', 40),
+    'tree': ('floor', 900), 'tree_round': ('floor', 900), 'tree_slim': ('floor', 900), 'street_lamp': ('floor', 400), 'curb': ('strip', 40),
     'lane_dash': ('rug', 40), 'manhole': ('rug', 120), 'hydrant': ('floor', 260), 'bench_street': ('floor', 460),
-    'bin_street': ('floor', 200), 'bike_rack': ('floor', 640), 'deli_planter': ('floor', 330), 'low_wall': ('strip', 80),
+    'bin_street': ('floor', 200), 'bike_rack': ('floor', 640), 'deli_planter': ('floor', 330), 'garden_wall': ('strip', 260),
+    'car': ('floor', 640), 'car_2': ('floor', 640), 'parking_sign': ('floor', 200), 'low_wall': ('strip', 80),
     'low_wall_end': ('strip', 260), 'dumpster': ('floor', 420), 'junk_plank': ('loose', 80), 'junk_plank_2': ('loose', 80),
     'junk_crate': ('floor', 260), 'junk_box': ('floor', 120), 'junk_box_open': ('floor', 260), 'junk_heap': ('floor', 260),
     'junk_weeds': ('loose', 160), 'junk_tape': ('free', 90),
@@ -421,7 +422,7 @@ def rooms_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes):
     if name == 'light_post':
         within(0.25, 0.25, 2.8, 2.6)
     if name == 'string_lights':
-        if abs(size[0] - 15.9) > 0.15 or lo[1] < -0.6 or size[2] > 0.17:
+        if abs(size[0] - 15.9) > 0.15 or lo[1] < -0.8 or size[2] > 0.22:     # (its lowest bulb 1.8 m over the deck: over the guests' heads)
             fail(f'{name}: {size[0]:.3f} long, down to {lo[1]:.3f}, {size[2]:.3f} across (the posts 16 m apart)')
     if name == 'delivery_sign':
         if abs(size[0] - 2.4) > 0.01 or abs(size[1] - 0.6) > 0.01 or size[2] > 0.1:
@@ -456,12 +457,20 @@ def outside_facts(name, mount, me, mp, P, col, uv, lo, hi, size, ex, notes):
             fail(f'{name}: reaches game z {gz + hi[2]:.3f} over the building (its back wall at 0.15)')
         if gx < 0 and gz > 0 and gx + hi[0] > -0.04:
             fail(f'{name}: reaches game x {gx + hi[0]:.3f} over the building (its left wall at -0.15)')
-        cls = Counter(int(uv[li].uv[1] * 4) for p in mp for li in p.loop_indices[:1])
-        notes.append('light ' + ','.join(f'{k}:{cls[k]}' for k in sorted(cls)))
-        if not any(cls[k] for k in (1, 2, 3)):
-            fail(f'{name}: no lit windows (uv.v classes {dict(cls)})')
+        cls = Counter(int(uv[li].uv[1] * 16) for p in mp for li in p.loop_indices[:1])     # (outside.py SLOTS)
+        notes.append(f'light slots {len([k for k in cls if k])}, lit faces {sum(cls[k] for k in cls if k)}')
+        if not any(cls[k] for k in range(3, 16)):
+            fail(f'{name}: no windows lit by night (uv.v slots {dict(cls)})')
     if name.startswith('tree'):
         within(2.4, 2.4, 4.6, 3.5)
+        low = [P[i][1] for p in mp for i in p.vertices if max(abs(round(v * 255) - q) for v, q in zip(col.data[p.loop_start].color_srgb[:3], hexrgb('#5d9f4a'))) <= 3]
+        notes.append(f'crown from {min(low):.2f}' if low else 'no crown')
+        if not low or min(low) < 0.9:
+            fail(f'{name}: its crown comes down to {min(low) if low else 0:.2f} m (people walk under it)')
+        rim = [P[i][1] for p in mp for i in p.vertices if math.hypot(P[i][0], P[i][2]) >= 0.75 and P[i][1] > 0.3]
+        notes.append(f'0.75 m out from {min(rim):.2f}' if rim else '')
+        if rim and min(rim) < 1.85:
+            fail(f'{name}: 0.75 m out from the trunk its crown comes down to {min(rim):.2f} m (riders pass 0.8 m off it)')
     if name == 'street_lamp':
         within(0.7, 1.45, 4.0, 3.5)
         if 'head' not in ex:
@@ -479,6 +488,15 @@ def outside_facts(name, mount, me, mp, P, col, uv, lo, hi, size, ex, notes):
             fail(f'{name}: does not fill its 2 m slot (x {lo[0]:.3f}..{hi[0]:.3f}, run {run})')
     if name == 'dumpster':
         within(1.7, 1.1, 1.2, 1.0)
+    if name == 'garden_wall':
+        within(5.0, 0.6, 1.12, 0.95)
+        run = ex.get('run')
+        if not run or abs(run[1] - run[0] - 5.0) > 1e-3 or abs(lo[0] - run[0]) > 0.002 or abs(hi[0] - run[1]) > 0.002:
+            fail(f'{name}: does not fill its 5 m slot (x {lo[0]:.3f}..{hi[0]:.3f}, run {run})')
+    if name.startswith('car'):
+        within(1.85, 4.1, 1.4, 1.1)          # (a parking bay: 2.6 x 5 m)
+    if name == 'parking_sign':
+        within(0.65, 0.3, 2.3, 2.0)
     if name == 'hydrant':
         within(0.5, 0.4, 0.9, 0.6)
     if name == 'bench_street':

@@ -10,19 +10,23 @@ design/ferdis-toy-look.md) and exports ONE Draco GLB, at the places, footprints 
 Shares the modelling, occlusion, card and export code of tools/blender/diner.py and the small helpers of kitchen.py,
 front.py and rooms.py (imported, not copied): the kit contract is the same (design doc, "Kit models"; COLOR_0 rgb
 palette + a occlusion, the surface id in uv.x, a `toy_shadow` card as the second primitive, glTF front +Z).
-Colours: the neighbours are a backdrop in the palette's quiet values (cream and cream_dk fronts, one in stone, mint_dk
-glass in cream frames, a cornice in cherry_dk or mint_dk, dark roofs that frame the picture); the street is chrome,
-ink, leaf and wood; the junk is wood, cream_dk card and stone rubble.
+Colours: the neighbours are a backdrop, quieter than the diner (cream and cream_dk fronts, one in stone, a cornice a step
+darker than the wall, warm stone roofs, grey glass in cream frames, a few flower boxes; no cherry, which is the diner's,
+and no shutters); the street is chrome, ink, leaf and wood; the junk is wood, cream_dk card and stone rubble.
 The neighbours (`block_1` .. `block_7`, today's seven boxes in their order in world.js): origin on the ground at the
 footprint's centre (today's box centre), front +Z (the street side, as the camera sees them), w x d as today, the body
 to h and a parapet over it to h + 0.3 (today's roof slab).  Only what the camera can see is built: the front, the +x
 side, the roof (the camera never turns: faces looking -x or -z are never seen), and windows only where nothing closer
-hides them (the building's own back and left walls, a taller neighbour).  Window glass carries a light class in
-TEXCOORD_0.v ((k + 0.5) / 4: 0 not a window, 1 bright, 2 dim, 3 a television's light): the game lights them at night
-from a small emissive map (world.js).  A contact strip along the foot where the ground there is seen.
-The street: `tree`, `tree_round`, `street_lamp` (extras `head`: the lamp glass's centre), `curb` (a 10 m module of the
-curb, origin at the asphalt's level), `lane_dash`, `manhole`, `hydrant`, `bench_street`, `bin_street`, `bike_rack`,
-`deli_planter`.  The alley: `low_wall` (a 2 m module of the low wall), `low_wall_end`, `dumpster`.
+hides them (the building's own back and left walls, a taller neighbour).  Window glass carries a night-light slot in
+TEXCOORD_0.v ((k + 0.5) / 16: 0 never lit, 1 a shop window, always bright, 2 a shop's door, always dim, 3..15 a
+window's slot, which the game deals out afresh each night as bright, dim, a television's or dark, from a small
+emissive map: world.js).  A contact strip along the foot where the ground there is seen.
+The street: `tree`, `tree_round`, `tree_slim` (three crowns of soft clumps on a sturdy trunk, in a grated pit),
+`street_lamp` (extras `head`: the lamp glass's centre), `curb` (a 10 m module of the curb, origin at the asphalt's
+level), `lane_dash`, `manhole`, `hydrant`, `bench_street`, `bin_street`, `bike_rack`, `deli_planter`.  The alley:
+`low_wall` (a 2 m module of the low wall), `low_wall_end`, `dumpster`.  The edges of the picture: `garden_wall` (a 5 m
+module of a low wall with a hedge on it: the far pavement's back, the car park's front), `car`, `car_2` (parked in the
+car park beyond the alley), `parking_sign`.
 The ruins (every room at level 0, world.js ruins): `junk_plank`, `junk_plank_2` (1 m long: the game stretches them to
 today's 1.2 to 2.2 m), `junk_crate`, `junk_box`, `junk_box_open` (1 m: the game scales them by today's 0.45 to 0.8),
 `junk_heap` (a heap of rubble), `junk_weeds` (the terrace's), `junk_tape` (the tape across a door, 1 m long, origin at
@@ -35,7 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
 from props import lathe, mv, xf, rotx, rotz, roty, band_of, gl  # noqa: E402
-from diner import (Model, soft_box, standing, rr_outline, rr_lathe, rod, blob, plate, fillet,  # noqa: E402
+from diner import (Model, soft_box, standing, rr_outline, rr_lathe, rod, blob, plate, fillet, smoothstep, AO_MIN,  # noqa: E402
                    export_kit, CARD_Z, ID_CLAY, ID_GLOSS, ID_GLASS, ID_LAMP, ID_CHROME, ID_FOLIAGE, ID_CLOTH)
 from kitchen import panel, bar  # noqa: E402
 from front import sweep  # noqa: E402
@@ -147,8 +151,13 @@ class Strip(Model):
         self.stats['card_max'] = round(best, 3)
         return n
 
+SLOTS = 16           # the neighbours' night lights: uv.v = (k + 0.5) / SLOTS (see Block)
+
 class Block(Strip):
-    """a neighbouring building: its faces carry a light class ('win', 0..3) that ends up in uv.v ((k + 0.5) / 4)."""
+    """a neighbouring building: its faces carry a night-light slot ('win', 0..15) that ends up in uv.v
+    ((k + 0.5) / SLOTS): 0 never lit (walls, frames), 1 always bright (a shop window), 2 always dim (a shop's door),
+    3..15 a window's slot: each night the game draws which slots are bright, dim, a television's or dark (world.js
+    toyOutside), so a different set of windows is lit every night."""
     def __init__(self, name, runs=()):
         super().__init__(name, runs)
         self.wl = self.bm.faces.layers.int.new('win')
@@ -172,7 +181,7 @@ class Block(Strip):
             w = at.data[p.index].value if at else 0
             lit += 1 if w else 0
             for li in p.loop_indices:
-                uvl[li].uv = (uvl[li].uv[0], (w + 0.5) / 4.0)
+                uvl[li].uv = (uvl[li].uv[0], (w + 0.5) / SLOTS)
         if at:
             me.attributes.remove(at)
         self.stats['lit_faces'] = lit
@@ -232,26 +241,29 @@ def egg(c, r, h, segs=10, lump=0.0, seed=0, foot=0.35):
 # (game x, z, w, d, h: today's world.js nb() boxes, in its order), then the look: front colour, trim (cornice, string
 # course), roof, frame colour; faces: the front (game +z) and the side (game +x): `hide` the height below which
 # something nearer hides it [(from, to, height)] along the face (a face hidden whole: None), `shop` what its ground
-# floor is where the camera sees it; `roof` the things on the roof
+# floor is where the camera sees it, `boxes` the share of its windows with a flower box; `roof` the things on the roof.
+# A backdrop, quieter than the diner: cream, cream_dk and stone fronts with a cornice a step darker than the wall, warm
+# stone roofs, grey glass in cream frames, a few flower boxes; no cherry (it is the diner's), no shutters
 WALL_TOP = 2.85      # the building's back and left walls with their cap (toywalls.js): they hide what is behind
+WIN_STEP = 3.0       # a window every 3 m along a face (its floors 2.6 to 2.8 m apart)
 BLOCKS = {
-    'block_1': dict(at=(-4.6, -5.0, 9.0, 10.0, 9.5), body='cream_dk', trim='cherry_dk', roof='ink_lt', frame='cream_lt',
+    'block_1': dict(at=(-4.6, -5.0, 9.0, 10.0, 9.5), body='cream_dk', trim='stone', roof='stone', frame='cream_lt',
                     front=dict(hide=[(-9, 9, 7.3)]), side=None, roof_things=[('hut', -1.8, 1.5), ('vent', 2.4, -2.5)]),
-    'block_2': dict(at=(5.0, -5.2, 10.0, 10.4, 8.0), body='cream', trim='mint_dk', roof='cherry_dk', frame='cream_lt',
-                    front=dict(hide=[(-9, 9, WALL_TOP)]), side=None,
+    'block_2': dict(at=(5.0, -5.2, 10.0, 10.4, 8.0), body='cream', trim='cream_dk', roof='stone', frame='cream_lt',
+                    front=dict(hide=[(-9, 9, WALL_TOP)], boxes=0.4), side=None,
                     roof_things=[('ac', -2.6, -1.2), ('skylight', 2.2, 1.0)]),
-    'block_3': dict(at=(16.0, -5.0, 12.0, 10.0, 10.5), body='cream', trim='cherry_dk', roof='ink_lt', frame='cream_lt',
-                    front=dict(hide=[(-9, 9, WALL_TOP)], shutters=True), side=dict(hide=[(-9, 9, 7.8)]),
+    'block_3': dict(at=(16.0, -5.0, 12.0, 10.0, 10.5), body='cream', trim='cream_dk', roof='stone', frame='cream_lt',
+                    front=dict(hide=[(-9, 9, WALL_TOP)], boxes=0.2), side=dict(hide=[(-9, 9, 7.8)]),
                     roof_things=[('tank', 2.8, 1.6), ('vent', -3.6, -2.4), ('chimney', -4.2, 2.6)]),
-    'block_4': dict(at=(27.5, -5.3, 11.0, 10.6, 7.5), body='cream_dk', trim='mint_dk', roof='cherry_dk', frame='cream_lt',
+    'block_4': dict(at=(27.5, -5.3, 11.0, 10.6, 7.5), body='cream_dk', trim='stone', roof='stone', frame='cream_lt',
                     front=dict(hide=[(-9, 0.5, WALL_TOP)], shop='backdoor'), side=None,
                     roof_things=[('ac', 1.5, -1.6), ('chimney', -3.5, 2.0)]),
-    'block_5': dict(at=(38.0, -5.0, 10.0, 10.0, 9.0), body='stone', trim='cream_dk', roof='ink_lt', frame='cream_lt',
+    'block_5': dict(at=(38.0, -5.0, 10.0, 10.0, 9.0), body='stone', trim='cream_dk', roof='stone', frame='cream_lt',
                     front=dict(shop='garage'), side=dict(), roof_things=[('hut', 2.0, 1.8), ('ac', -2.0, -1.0)]),
-    'block_6': dict(at=(-5.0, 5.0, 9.6, 10.0, 7.0), body='cream', trim='cherry_dk', roof='cherry_dk', frame='cream_lt',
-                    front=None, side=dict(hide=[(-9, 9, WALL_TOP)]), roof_things=[('skylight', -1.5, 0.5), ('vent', 2.5, -2.5)]),
-    'block_7': dict(at=(-5.0, 16.0, 9.6, 12.0, 8.5), body='cream_dk', trim='mint_dk', roof='ink_lt', frame='cream_lt',
-                    front=dict(shop='deli'), side=dict(hide=[(-9, 9, WALL_TOP)], shutters=True),
+    'block_6': dict(at=(-5.0, 5.0, 9.6, 10.0, 7.0), body='cream', trim='cream_dk', roof='stone', frame='cream_lt',
+                    front=None, side=dict(hide=[(-9, 9, WALL_TOP)], boxes=0.3), roof_things=[('skylight', -1.5, 0.5), ('vent', 2.5, -2.5)]),
+    'block_7': dict(at=(-5.0, 16.0, 9.6, 12.0, 8.5), body='cream_dk', trim='stone', roof='stone', frame='cream_lt',
+                    front=dict(shop='deli'), side=dict(hide=[(-9, 9, WALL_TOP)]),
                     roof_things=[('ac', 1.0, 2.0), ('chimney', -3.0, -3.5)]),
 }
 CORNER = 0.35        # the rounding of a building's corners
@@ -299,11 +311,11 @@ def roof_thing(m, kind, x, y, z, rnd):
         m.add(rod([(x, y, z), (x, y, z + 0.55), (x + 0.12, y - 0.1, z + 0.72)], 0.08, 5, ends=0.0, cap0=False), 'chrome', ID_CHROME)
     elif kind == 'skylight':
         m.add(soft_box((x, y, z), 0.8, 0.6, 0.18, 0.04, rc=0.06, k=1, n=1), 'cream_lt', ID_CLAY)
-        m.add(rr_lathe(rr_outline(0.68, 0.48, 0.04, 1), [(0.0, z + 0.18), (-0.25, z + 0.4, 0.55)], cap0=False), 'mint_dk', ID_GLASS, win=1)
+        m.add(rr_lathe(rr_outline(0.68, 0.48, 0.04, 1), [(0.0, z + 0.18), (-0.25, z + 0.4, 0.55)], cap0=False), 'chrome_dk', ID_GLASS, win=3 + rnd.randrange(SLOTS - 3))
     elif kind == 'chimney':
         m.add(rr_lathe(rr_outline(0.42, 0.32, 0.06, 1), [(0.0, z), (0.0, z + 1.0), (0.07, z + 1.02), (0.07, z + 1.14), (0.0, z + 1.16),
                                                           (-0.1, z + 1.16), (-0.1, z + 1.0)], cap0=False), None,
-              fcol=lambda f, src: ('cherry_dk' if band_of(f, src) == 0 else 'ink' if band_of(f, src) == -2 else 'cream_dk', ID_CLAY))
+              fcol=lambda f, src: ('wood_dk' if band_of(f, src) == 0 else 'ink' if band_of(f, src) == -2 else 'cream_dk', ID_CLAY))
     elif kind == 'tank':
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -313,10 +325,11 @@ def roof_thing(m, kind, x, y, z, rnd):
         m.add(mv(lathe(prof, 10, cap0=True, cap1=False), (x, y, z + 0.78)), None,
               fcol=lambda f, src: ('ink_lt', ID_CLAY) if band_of(f, src) >= 7 or band_of(f, src) in (2, 3, 4) else ('wood', ID_CLAY))
 
-def window(m, c, ww, wh, yaw, frame, win, rnd, shutters=False, glass='mint_dk'):
+def window(m, c, ww, wh, yaw, frame, win, rnd, box=False, glass='chrome_dk'):
     """a window on a facade: `c` its centre on the wall's face (Blender), `yaw` the face's outward turn (0: -y, the
-    front; pi/2: +x, the side): a rounded frame standing out of the wall, the glass (its light class `win`), sometimes a
-    blind drawn half down, a sill, a transom; shutters either side."""
+    front; pi/2: +x, the side): a rounded frame standing out of the wall, grey glass (its night-light slot `win`),
+    sometimes a blind drawn part of the way down, a sill; with `box` a flower box on the sill (within 0.15 m of the wall:
+    the faces that back onto the building stay behind its walls' middle)."""
     place = lambda bm: standing(bm, c, yaw=yaw)
     fw = 0.09
     m.add(place(rr_lathe(rr_outline(ww / 2 + fw, wh / 2 + fw, 0.08, 1), [(0.0, 0.0), (-0.02, 0.055), (-fw, 0.03)], cap0=False,
@@ -324,15 +337,23 @@ def window(m, c, ww, wh, yaw, frame, win, rnd, shutters=False, glass='mint_dk'):
     m.add(place(quad(ww / 2 + 0.01, wh / 2 + 0.01, 0.028)), glass, ID_GLASS, win=win)
     if rnd.random() < 0.3:          # a blind drawn part of the way down
         bh = wh * rnd.uniform(0.25, 0.5)
-        m.add(place(mv(quad(ww / 2, bh / 2, 0.034), (0, wh / 2 - bh / 2, 0))), rnd.choice(['cream_lt', 'cream', 'mint_lt']), ID_CLOTH)
+        m.add(place(mv(quad(ww / 2, bh / 2, 0.034), (0, wh / 2 - bh / 2, 0))), rnd.choice(['cream_lt', 'cream', 'cream_dk']), ID_CLOTH)
     # the sill (in the face's own frame: x along it, -y out)
     s = ledge(-ww / 2 - 0.14, ww / 2 + 0.14, -0.13, 0.0, -0.08, -0.02, 0.0)
     mv(s, (0, 0, -wh / 2 - fw + 0.03))
     xf(s, rotz(yaw))
     m.add(mv(s, c), frame, ID_GLOSS)
-    if shutters:
-        for sx in (-1, 1):
-            m.add(place(mv(quad(ww * 0.27, wh / 2 + 0.03, 0.03), (sx * (ww / 2 + fw + ww * 0.27 + 0.03), 0, 0))), 'mint_dk', ID_GLOSS)
+    if box:                         # a flower box on the sill: a wooden box, a cushion of leaves, a blossom
+        z = -wh / 2 - fw + 0.03
+        b = ledge(-ww / 2 + 0.02, ww / 2 - 0.02, -0.14, -0.01, z - 0.02, z + 0.13, 0.02)     # (within 0.15 m of the wall)
+        xf(b, rotz(yaw))
+        m.add(mv(b, c), 'wood', ID_CLAY)
+        pill = rr_lathe(rr_outline(ww / 2 - 0.04, 0.08, 0.07, 1), [(0.0, 0.0), (-0.01, 0.07)], apex1=0.12, cap0=False)
+        mv(pill, (0, -0.075, z + 0.12))
+        xf(pill, rotz(yaw))
+        m.add(mv(pill, c), 'leaf', ID_FOLIAGE, crease=None)
+        p = rotz(yaw).to_3x3() @ V((rnd.uniform(-0.25, 0.25) * ww, -0.1, z + 0.23))
+        m.add(nub(c + p, 0.05, (1, 1, 0.8)), rnd.choice(['cream_lt', 'mustard']), ID_CLAY, crease=None)
 
 def face_frame(w, d, side):
     """a face's frame: (start point, along direction, outward normal, length) in Blender for the front (-y) or the
@@ -370,7 +391,7 @@ def shopfront(m, kind, w, d, h, spec, rnd):
         m.add(mv(ledge(xd - 0.75, xd + 0.75, -0.32, 0.0, 0.0, 0.12, 0.03), (0, y, 0)), 'stone', ID_CLAY)
         # the sign: a board in the band over the awning, DELI in raised cream letters
         m.add(standing(rr_lathe(rr_outline(1.25, 0.26, 0.08, 1), [(0.0, 0.0), (0.0, 0.05), (-0.02, 0.07)], cap0=False), (xd, y, 2.92)),
-              'cherry_dk', ID_GLOSS)
+              'wood_dk', ID_GLOSS)
         word, lh, t = 'DELI', 0.3, 0.06
         widths = {c: (0.1 if c == 'I' else 0.22) for c in word}
         total = sum(widths[c] for c in word) + 0.08 * (len(word) - 1)
@@ -481,7 +502,7 @@ def build_block(name):
     roof = rr_lathe(rr_outline(w / 2 - 0.3, d / 2 - 0.3, CORNER - 0.3, 1), [(0.0, h + 0.04), (-0.7, h + 0.04)], cap0=False)
     m.add(roof, s['roof'], ID_CLAY)
     # the roofing's laps: low ridges across it every 1.4 m (no flat field wider than that)
-    seam = {'ink_lt': 'ink', 'cherry_dk': 'wood_dk'}.get(s['roof'], 'stone')
+    seam = {'ink_lt': 'ink', 'cherry_dk': 'wood_dk', 'stone': 'chrome_dk'}.get(s['roof'], 'stone')
     for k in range(1, int((d - 0.6) / 1.4) + 1):
         yy = -d / 2 + 0.3 + k * 1.4
         if yy > d / 2 - 0.5:
@@ -495,8 +516,8 @@ def build_block(name):
             continue
         o, along, out, L, yaw = face_frame(w, d, 'front' if side_name == 'front' else 'side')
         sh = face.get('shop')
-        n = max(1, round(L / 2.35))
-        ww = min(1.15, L / n - 0.9)
+        n = max(1, round(L / WIN_STEP))
+        ww = min(1.1, L / n - 1.3)
         for k, (z0, z1) in enumerate(fl):
             if k == 0 and sh in ('deli', 'garage'):
                 continue
@@ -509,9 +530,8 @@ def build_block(name):
                     continue
                 if sh == 'backdoor' and k == 0 and abs(pu.x - face['door']) < 1.3:
                     continue
-                r = rnd.random()
-                win = 1 if r < 0.42 else 2 if r < 0.62 else 3 if r < 0.72 else 0
-                window(m, V((pu.x, pu.y, zc)), ww, wh, yaw, frame, win, rnd, shutters=face.get('shutters', False))
+                win = 3 + rnd.randrange(SLOTS - 3)
+                window(m, V((pu.x, pu.y, zc)), ww, wh, yaw, frame, win, rnd, box=rnd.random() < face.get('boxes', 0.0))
         if sh:
             shopfront(m, sh, w, d, h, face, rnd)
     m.extras.update(footprint=[w, d], height=round(h + PARA, 3), game_at=[gx, gz])
@@ -524,29 +544,109 @@ BLOCKS['block_4']['front']['door'] = 28.85 - 27.5
 # ----------------------------------------------------------------------------------------------
 # the street
 # ----------------------------------------------------------------------------------------------
-def build_tree(kind='tall'):
-    """a street tree: a stone ring round a bed of soil, a wooden trunk, a soft canopy of leaves (an egg, or a round
-    lollipop), 4.4 m tall (today's: 5 m and slim)."""
-    m = Model('tree' if kind == 'tall' else 'tree_round')
-    m.add(lathe([(0.42, 0.0), (0.44, 0.1), (0.42, 0.16), (0.36, 0.16), (0.34, 0.1)], 10, cap0=False, cap1=False), 'stone', ID_CLAY)
-    m.add(lathe([(0.35, 0.09), (0.18, 0.12), (0.0, 0.13)], 10, cap0=False, cap1=False), 'wood_dk', ID_CLAY)
-    if kind == 'tall':
-        m.add(rod([(0, 0, 0.1), (0.0, 0.02, 1.15), (0.02, 0.0, 1.8)], 0.1, 6, ends=0.0, cap0=False, cap1=False), 'wood', ID_CLAY)
-        m.add(egg((0, 0, 1.1), 0.98, 3.3, 12, lump=0.05, seed=3, foot=0.36), 'leaf', ID_FOLIAGE, crease=None)
-        m.extras = dict(top=4.4)
-    else:
-        m.add(rod([(0, 0, 0.1), (0.02, 0.0, 1.3), (0.0, 0.02, 2.0)], 0.1, 6, ends=0.0, cap0=False, cap1=False), 'wood', ID_CLAY)
-        m.add(egg((0, 0, 1.5), 1.15, 2.4, 12, lump=0.05, seed=5, foot=0.45), 'leaf', ID_FOLIAGE, crease=None)
-        m.extras = dict(top=3.9)
-    m.ao.update(dist=0.5)
+class Tree(Model):
+    """a street tree: its crown's underside and lower clumps baked darker than the ray-cast occlusion makes them (rays
+    from a crown 1.2 m up barely reach anything), so the crown reads lit on top and shaded below in every tier (the low
+    one has no shadow map): a share of the occlusion's lilac by the vertex's normal and its height in the crown."""
+    def __init__(self, name, crown_z):
+        super().__init__(name)
+        self.crown_z = crown_z           # (the crown's bottom and top)
+
+    def bake_ao(self, tree):
+        super().bake_ao(tree)
+        bm, nl, cl, il = self.bm, self.nl, self.cl, self.il
+        z0, z1 = self.crown_z
+        for f in bm.faces:
+            if f[il] != ID_FOLIAGE:
+                continue
+            for l in f.loops:
+                v = l.vert
+                under = smoothstep(0.3, -0.75, v[nl][2])                  # (turned down)
+                low = 1.0 - smoothstep(z0, z0 + 0.55 * (z1 - z0), v.co.z)  # (the crown's lower part)
+                c = l[cl]
+                l[cl] = (c[0], c[1], c[2], max(AO_MIN, c[3] * (1.0 - 0.36 * under) * (1.0 - 0.22 * low)))
+
+def clump(c, r, s=(1, 1, 1), segs=12, rings=7, phase=0.0):
+    """a soft clump of leaves: a smooth ellipsoid (a lathe round z, its poles up and down: its outline stays round from
+    this camera at fewer triangles than an icosphere's)."""
+    prof = [(r * math.sin(PI * j / rings), -r * math.cos(PI * j / rings)) for j in range(rings + 1)]
+    prof[0], prof[-1] = (0.0, -r), (0.0, r)
+    bm = lathe(prof, segs, phase=phase, cap0=False, cap1=False)
+    for v in bm.verts:
+        v.co.x, v.co.y, v.co.z = v.co.x * s[0], v.co.y * s[1], v.co.z * s[2]
+    return mv(bm, c)
+
+def crown(m, clumps):
+    """a tree's crown of soft clumps [(centre, r, (sx, sy, sz), segs, rings)], in leaf; the faces buried inside another
+    clump are dropped (as diner.py bush())."""
+    def inside(p, j):
+        c, r, s = clumps[j][:3]
+        d = p - V(c)
+        return (d.x / (r * s[0])) ** 2 + (d.y / (r * s[1])) ** 2 + (d.z / (r * s[2])) ** 2 < 0.94
+    for i, (c, r, s, segs, rings) in enumerate(clumps):
+        bm = clump(c, r, s, segs, rings, phase=0.37 * i)
+        others = [j for j in range(len(clumps)) if j != i]
+        kill = [f for f in bm.faces if any(all(inside(v.co, j) for v in f.verts) for j in others)]
+        if kill:
+            bmesh.ops.delete(bm, geom=kill, context='FACES')
+        m.add(bm, 'leaf', ID_FOLIAGE, crease=None)
+
+def tree_pit(m):
+    """the pit the tree stands in, flush with the pavement: a cream_dk kerb round an iron grate (chrome, two rings of
+    chrome_dk slots round the trunk), dark soil at the trunk's foot."""
+    m.add(rr_lathe(rr_outline(0.58, 0.58, 0.1, 1), [(0.0, 0.0), (0.0, 0.022), (-0.02, 0.036), (-0.075, 0.036), (-0.085, 0.024)],
+                   cap0=False, cap1=False), 'cream_dk', ID_CLAY)
+    m.add(rr_lathe(rr_outline(0.5, 0.5, 0.04, 1), [(0.0, 0.024, 1.0), (0.0, 0.024, 0.5)], cap0=False, cap1=False), 'chrome', ID_CLAY)
+    for k in (0.64, 0.84):                 # the slots: thin square rings a hair over the plate
+        m.add(rr_lathe(rr_outline(0.5, 0.5, 0.04, 1), [(0.0, 0.026, k), (0.0, 0.026, k - 0.05)], cap0=False, cap1=False), 'chrome_dk', ID_CLAY)
+    m.add(lathe([(0.25, 0.024), (0.0, 0.03)], 8, cap0=False, cap1=False), 'wood_dk', ID_CLAY)
+
+def trunk(m, top, branches=()):
+    """a sturdy trunk: a flared foot, tapering to `top`, the branches [(x, y, z)] it forks into inside the crown."""
+    m.add(lathe([(0.25, 0.02), (0.2, 0.08), (0.17, 0.22), (0.155, 0.6), (0.13, top)], 8, cap0=False, cap1=True), 'wood', ID_CLAY)
+    for b in branches:
+        m.add(rod([(0.0, 0.0, top - 0.35), b], 0.085, 5, ends=0.0, cap0=False), 'wood', ID_CLAY)
+
+# the trees' shapes (Blender: z up), each a crown of clumps on its trunk: `tree` a full egg with soft lobes (the target's
+# soft egg, fuller), `tree_round` a broad dome of five clumps, `tree_slim` a slender pointed egg with three lobes. Their
+# crowns come down to 1.1 to 1.6 m by the trunk (no lollipop stick) and curve up towards their rim: 0.75 m out from the
+# trunk they are 1.85 m up or more (a courier rides past the tree at x 36 0.8 m from its trunk). The camera sees their
+# +x and -y sides
+TREES = {
+    'tree': dict(top=1.45, crown=(1.2, 4.15), branches=[(0.3, -0.15, 2.1), (-0.3, -0.1, 2.15), (0.05, 0.3, 2.1)],
+                 clumps=[((0.0, 0.0, 2.68), 0.88, (1, 1, 1.66), 18, 10),
+                         ((0.4, -0.3, 2.45), 0.6, (1, 1, 0.9), 14, 8), ((-0.44, -0.18, 2.52), 0.57, (1, 1, 0.9), 14, 8),
+                         ((0.18, 0.44, 2.48), 0.58, (1, 1, 0.9), 12, 7), ((0.34, 0.22, 3.3), 0.5, (1, 1, 1.0), 12, 7)]),
+    'tree_round': dict(top=1.5, crown=(1.55, 3.95), branches=[(0.35, 0.0, 2.2), (-0.3, 0.1, 2.2), (0.0, -0.3, 2.25)],
+                       clumps=[((0.0, 0.0, 2.75), 0.92, (1, 1, 1.28), 16, 9),
+                               ((0.6, -0.35, 2.47), 0.58, (1, 1, 0.86), 12, 7), ((-0.62, -0.3, 2.5), 0.56, (1, 1, 0.86), 12, 7),
+                               ((0.05, 0.62, 2.52), 0.58, (1, 1, 0.86), 12, 7), ((-0.05, -0.62, 2.7), 0.55, (1, 1, 0.86), 12, 7)]),
+    'tree_slim': dict(top=1.5, crown=(1.1, 4.45), branches=[(0.15, -0.05, 2.3)],
+                      clumps=[((0.0, 0.0, 2.72), 0.64, (1, 1, 2.55), 16, 10),
+                              ((0.36, -0.28, 2.38), 0.47, (1, 1, 1.05), 12, 7), ((-0.34, -0.2, 2.7), 0.44, (1, 1, 1.05), 12, 7),
+                              ((0.3, 0.2, 3.3), 0.4, (1, 1, 1.15), 12, 7)]),
+}
+
+def build_tree(kind='tree'):
+    """a street tree in its pit: a sturdy trunk, a full crown of soft clumps (TREES), its underside shaded (Tree)."""
+    t = TREES[kind]
+    m = Tree(kind, t['crown'])
+    tree_pit(m)
+    trunk(m, t['top'], t['branches'])
+    crown(m, t['clumps'])
+    m.extras = dict(top=t['crown'][1])
+    m.ao.update(dist=0.6, gain=2.0)
     m.shadow.update(margin=0.25, gain=1.6, dist=1.2, spokes=12)
     return m
 
-def build_tree_tall():
-    return build_tree('tall')
+def build_tree_egg():
+    return build_tree('tree')
 
 def build_tree_round():
-    return build_tree('round')
+    return build_tree('tree_round')
+
+def build_tree_slim():
+    return build_tree('tree_slim')
 
 LAMP_H = 3.55        # the lamp's head (today's light-square: 3.6 m, its arm 1.2 m out over the curb)
 
@@ -696,6 +796,91 @@ def build_planter_box():
     m.extras = dict(top=0.9)
     m.ao.update(dist=0.3)
     m.shadow.update(margin=0.14, gain=1.6, spokes=8)
+    return m
+
+# ----------------------------------------------------------------------------------------------
+# across the street and the plot beyond the alley (the edges of the picture)
+# ----------------------------------------------------------------------------------------------
+GARDEN_L = 5.0       # a module of the garden wall
+
+def build_garden_wall():
+    """a 5 m module of the low garden wall that closes the far pavement and the car park beyond the alley (along x,
+    its front -y the side the camera sees; origin under its middle): a stone foot, a cream_dk wall to 0.55 m, a rounded
+    cream_lt cap, a clipped hedge growing out of its top to about 1.05 m (gently uneven), a pier at its -x end. Only
+    the front and the top are built (the camera never sees the back); a strip along its front foot."""
+    L = GARDEN_L
+    m = Strip('garden_wall', [([(-L / 2, -0.19), (L / 2, -0.19)], 0.0, 1.0, False, False)])
+    x0, x1 = -L / 2, L / 2
+    W = [(0.19, 0.0, 'stone'), (0.19, 0.1, 'stone'), (0.17, 0.13, 'cream_dk'), (0.17, 0.47, 'cream_lt'), (0.22, 0.5, 'cream_lt'),
+         (0.23, 0.55, 'cream_lt'), (0.2, 0.6, 'cream_lt'), (0.12, 0.62, None)]
+    m.add(sweep([(V((x0, 0, 0)), V((0, -1, 0))), (V((x1, 0, 0)), V((0, -1, 0)))], [(r, z) for r, z, _ in W]), None,
+          fcol=lambda f, src: (W[band_of(f, src)][2] or 'cream_lt', ID_CLAY if W[band_of(f, src)][2] != 'cream_lt' else ID_GLOSS), crease=60.0)
+    # the hedge: one row of soft cushions along the wall's top, a little uneven (clipped by hand)
+    n = 8
+    hp = [(0.13, 0.6), (0.155, 0.72), (0.16, 0.9), (0.12, 1.0), (0.04, 1.04), (-0.08, 1.03), (-0.14, 0.96)]
+    rnd = random.Random(21)
+    bump = [rnd.uniform(-0.035, 0.035) for _ in range(n + 1)]
+    bump[0] = bump[-1] = 0.0                       # (the modules meet without a step)
+    path = [(V((x0 + (x1 - x0) * k / n, 0, 0)), V((0, -1, 0))) for k in range(n + 1)]
+    bm = sweep(path, hp)
+    for v in bm.verts:
+        k = round((v.co.x - x0) / (x1 - x0) * n)
+        if v.co.z > 0.65:
+            v.co.z += bump[k] * (v.co.z - 0.6) / 0.44
+    m.add(bm, 'leaf', ID_FOLIAGE, crease=None)
+    # a pier at the -x end
+    m.add(soft_box((x0 + 0.29, 0, 0), 0.24, 0.24, 0.78, 0.05, rc=0.08, k=1, n=1), None,
+          fcol=lambda f, src: ('stone', ID_CLAY) if f.calc_center_median().z < 0.13 else ('cream_dk', ID_CLAY))
+    m.add(soft_box((x0 + 0.29, 0, 0.76), 0.29, 0.29, 0.12, 0.05, rc=0.1, k=1, n=1, dome=0.03), 'cream_lt', ID_GLOSS)
+    m.extras = dict(run=[x0, x1], height=1.05)
+    m.ao.update(dist=0.35)
+    return m
+
+def build_car(k):
+    """a toy car parked in the car park beyond the alley (3.9 x 1.8 m, along y: its nose to -y): a soft body on four
+    chunky ink wheels, a cabin of grey glass under a roof in the body's colour, chrome bumpers, lamp-glass headlamps.
+    `car` cream with a mint_dk stripe, `car_2` mint_dk with a cream roof."""
+    m = Model('car' if k == 1 else 'car_2')
+    body, roof, stripe = (('cream', 'cream', 'mint_dk') if k == 1 else ('mint_dk', 'cream_lt', 'cream_lt'))
+    hw, hl = 0.86, 1.92
+    m.add(soft_box((0, 0, 0.2), hw, hl, 0.6, 0.16, rc=0.42, k=2, n=1, dome=0.03), body, ID_GLOSS)       # the body
+    m.add(mv(box_faces(-hw - 0.004, hw + 0.004, -hl + 0.5, hl - 0.4, 0.5, 0.58, ('left', 'right')), (0, 0, 0)), stripe, ID_GLOSS)
+    m.add(soft_box((0, 0.18, 0.76), 0.74, 1.02, 0.5, 0.12, rc=0.3, k=2, n=1), 'chrome_dk', ID_GLASS)  # the cabin's glass
+    m.add(soft_box((0, 0.2, 1.2), 0.77, 0.95, 0.1, 0.05, rc=0.28, k=2, n=1, dome=0.02), roof, ID_GLOSS)  # the roof
+    for sy in (-1, 1):
+        for sx in (-1, 1):
+            w = lathe([(0.29, -0.12), (0.31, -0.08), (0.31, 0.08), (0.26, 0.12), (0.0, 0.13)], 8, phase=0.0, cap0=False, cap1=False)
+            xf(w, roty(sx * PI / 2))          # (the hub outwards)
+            m.add(mv(w, (sx * (hw - 0.1), sy * (hl - 0.62), 0.31)), None,
+                  fcol=lambda f, src: ('chrome', ID_CHROME) if band_of(f, src) == 3 else ('ink', ID_CLAY))
+        m.add(rod([(-hw + 0.12, sy * (hl + 0.03), 0.34), (hw - 0.12, sy * (hl + 0.03), 0.34)], 0.06, 5, ends=0.0), 'chrome', ID_CHROME)
+    for sx in (-1, 1):
+        m.add(nub((sx * 0.55, -hl - 0.01, 0.6), 0.1, (1, 0.6, 1)), 'cream_lt', ID_LAMP, crease=None)
+        m.add(nub((sx * 0.6, hl + 0.01, 0.6), 0.07, (1, 0.6, 0.8)), 'cherry_dk', ID_GLOSS, crease=None)
+    m.extras = dict(faces='-Z')
+    m.ao.update(dist=0.35)
+    m.shadow.update(margin=0.22, gain=1.5, dist=0.9, spokes=12)
+    return m
+
+def build_car_1():
+    return build_car(1)
+
+def build_car_2():
+    return build_car(2)
+
+def build_parking_sign():
+    """the car park's sign at its way in: a chrome post on an ink foot, a mint_dk board with a cream P in raised strokes."""
+    m = Model('parking_sign')
+    m.add(lathe([(0.12, 0.0), (0.12, 0.05), (0.06, 0.09), (0.0, 0.1)], 6, cap0=False, cap1=False), 'ink_lt', ID_GLOSS)
+    m.add(rod([(0, 0, 0.05), (0, 0, 2.1)], 0.04, 6, ends=0.0, cap0=False), 'chrome', ID_CHROME)
+    m.add(standing(rr_lathe(rr_outline(0.3, 0.3, 0.08, 1), [(0.0, 0.0), (0.0, 0.04), (-0.015, 0.055)], cap0=False), (0, -0.05, 1.85)),
+          'mint_dk', ID_GLOSS)
+    for a, b in (((-0.1, -0.2), (-0.1, 0.2)), ((-0.1, 0.2), (0.06, 0.2)), ((0.06, 0.2), (0.12, 0.12)), ((0.12, 0.12), (0.12, 0.04)),
+                 ((0.12, 0.04), (0.06, -0.02)), ((0.06, -0.02), (-0.1, -0.02))):
+        m.add(standing(mv(stroke(a, b, 0.07, 0.015), (0, 0, 0.055)), (0, -0.05, 1.85)), 'cream_lt', ID_GLOSS)
+    m.extras = dict(top=2.15)
+    m.ao.update(dist=0.2)
+    m.shadow.update(margin=0.12, gain=1.6, spokes=8)
     return m
 
 # ----------------------------------------------------------------------------------------------
@@ -921,16 +1106,17 @@ def build_junk_tape():
 # ----------------------------------------------------------------------------------------------
 BUILDERS = dict(
     **{name: (lambda name=name: build_block(name)) for name in BLOCKS},
-    tree=build_tree_tall, tree_round=build_tree_round, street_lamp=build_street_lamp, curb=build_curb, lane_dash=build_lane_dash,
+    tree=build_tree_egg, tree_round=build_tree_round, tree_slim=build_tree_slim, street_lamp=build_street_lamp, curb=build_curb, lane_dash=build_lane_dash,
     manhole=build_manhole, hydrant=build_hydrant, bench_street=build_bench_street, bin_street=build_bin_street,
     bike_rack=build_bike_rack, deli_planter=build_planter_box,
+    garden_wall=build_garden_wall, car=build_car_1, car_2=build_car_2, parking_sign=build_parking_sign,
     low_wall=build_low_wall_plain, low_wall_end=build_low_wall_end, dumpster=build_dumpster,
     junk_plank=build_plank_1, junk_plank_2=build_plank_2, junk_crate=build_junk_crate, junk_box=build_junk_box_shut,
     junk_box_open=build_junk_box_open, junk_heap=build_junk_heap, junk_weeds=build_junk_weeds, junk_tape=build_junk_tape,
 )
 BUDGET = dict(block_1=2600, block_2=2600, block_3=4200, block_4=2600, block_5=4200, block_6=1800, block_7=4200,
-              tree=330, tree_round=330, street_lamp=400, curb=40, lane_dash=40, manhole=120, hydrant=260, bench_street=460,
-              bin_street=200, bike_rack=640, deli_planter=330, low_wall=80, low_wall_end=260, dumpster=420,
+              tree=900, tree_round=900, tree_slim=900, street_lamp=400, curb=40, lane_dash=40, manhole=120, hydrant=260, bench_street=460,
+              bin_street=200, bike_rack=640, deli_planter=330, garden_wall=260, car=640, car_2=640, parking_sign=200, low_wall=80, low_wall_end=260, dumpster=420,
               junk_plank=80, junk_plank_2=80, junk_crate=260, junk_box=120, junk_box_open=260, junk_heap=260,
               junk_weeds=160, junk_tape=90)
 

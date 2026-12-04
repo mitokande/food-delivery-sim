@@ -16,9 +16,9 @@ ok=0
 $BL -b --factory-startup --python-exit-code 1 -P tools/blender/diner_check.py -- --glb assets/models/outside.glb \
   --kit outside --json "$RAW/check.json" > "$RAW/check.log" 2>&1 && ok=1
 grep -E '^CHK|^name |^[a-z_0-9]+ +[0-9-]|ALL OK|PROBLEMS|^  ' "$RAW/check.log" || true
-SETS=(block_1,block_2,block_3,block_4 block_5,block_6,block_7 tree,tree_round,street_lamp,curb,lane_dash,manhole
-      hydrant,bench_street,bin_street,bike_rack,deli_planter low_wall,low_wall_end,dumpster,junk_plank,junk_plank_2
-      junk_crate,junk_box,junk_box_open,junk_heap,junk_weeds,junk_tape)
+SETS=(block_1,block_2,block_3,block_4 block_5,block_6,block_7 tree,tree_round,tree_slim,street_lamp,curb,lane_dash
+      manhole,hydrant,bench_street,bin_street,bike_rack,deli_planter garden_wall,car,car_2,parking_sign,low_wall,low_wall_end
+      dumpster,junk_plank,junk_plank_2,junk_crate,junk_box,junk_box_open junk_heap,junk_weeds,junk_tape)
 for g in "${SETS[@]}"; do
   $BL -b --factory-startup -P tools/blender/diner_render.py -- --glb assets/models/outside.glb --kit outside \
     --out "$RAW/cells" --only "$g" > "$RAW/render-${g%%,*}.log" 2>&1 &

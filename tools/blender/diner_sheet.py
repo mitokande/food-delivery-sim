@@ -111,7 +111,7 @@ if HH:
     for h in halls:     # (the rooms kit: the staff room and the bay, the terrace)
         y += HH + 40
         d.text((PAD + 8, y), ({'hall2': 'the seven neighbours round a stub of the building (their footprints and heights as '
-                                        'today), the alley, the deli\'s pavement',
+                                        'today), the alley and the car park beyond it, the deli\'s pavement',
                                'hall3': 'the courier bay at level 0, its junk as the game lays it out (ruins())'} if KIT == 'outside' else
                               {'hall2': 'the staff room and the courier bay at level 5 (twelve lockers, both coffee machines), '
                                         'with the dining, kitchen and front kits\' pieces they reuse',

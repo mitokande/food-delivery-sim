@@ -229,7 +229,7 @@ async function loadSurfaces() {
     }));
   } catch (e) { console.warn('idle4 toy surfaces', e); }
 }
-// which floor each room has once built (a ruin keeps its dust)
+// which floor each room has once built (in ruins, at level 0, every room has the bare screed)
 const TOY_FLOOR = { dining: 'checker', kitchen: 'tile', entrance: 'terrazzo', cashier: 'terrazzo', staff: 'planks', terrace: 'deck', office: 'carpet', bay: 'pavers' };
 // a baked floor on a plane over x0..x0 + w, z1 - d..z1 (the plane's own uv: u along +x, v along -z, as the bake's bevel
 // light assumes), its pattern starting at (ox, oz): a room's corner, so whole tiles fit; 0, 0 outside, so planes that
@@ -325,8 +325,8 @@ export async function createWorld(game, markerEl) {
   const SEGS = wallSegments();
 
   // ---------- outside: the street, the pavement, the neighbours ----------
+  const plane = (w, d, mat, x, z, y = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; outside.add(m); return m; };
   function buildOutside() {
-    const plane = (w, d, mat, x, z, y = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; outside.add(m); return m; };
     const paved = (name, w, d, x, z) => TOY && toyFloorMat(name, x - w / 2, z + d / 2, w, d, 0, 0); // (toy look: baked, lined up by world position)
     plane(200, 200, (outKit && paved('pavers', 200, 200, 14, 12)) || M('#b9ad96'), 14, 12, -0.03); // (toy look: the town is paved round the block)
     plane(70, 4.0, paved('pavers', 70, 4, 14, P.BUILDING.z1 + 2.0) || floorMat('pavers:#d9d2c3', 70, 4), 14, P.BUILDING.z1 + 2.0, -0.005);
@@ -386,29 +386,51 @@ export async function createWorld(game, markerEl) {
   // (toy look) the surroundings from our own kit (outside.glb, tools/blender/outside.py), at today's places and sizes:
   // the seven neighbours (today's boxes: their footprints and heights), the trees and the street lamps along the
   // pavement, the curb and the centre line, a little street furniture where nobody walks (clear of the door, the line on
-  // the pavement, the van's stop, the motors' way out of the alley), the alley's low wall and dumpster. The ground, the
-  // pavements and the street stay planes (the baked surfaces). What never moves is merged into one mesh per material
-  // (two draws); each neighbour stays a mesh of its own (culled when off screen), out of the shadow pass as today's,
-  // in a material of its own: the kit's with a small emissive map that lights its windows at night (each pane's light
-  // class is in its uv.v: none, bright, dim, a television's; lightTick sets the strength)
+  // the pavement, the van's stop, the motors' way out of the alley), the alley's low wall and dumpster; at the edges of
+  // the picture, the far side of the street (its curb, a garden wall, a bench, a little park of gravel and trees behind
+  // the wall) and a car park on the plot beyond the alley (the workshop's: two rows of bays, two parked cars, its sign, a
+  // garden wall to the street). The ground, the pavements, the street, the car park and the park stay planes (the baked
+  // surfaces). What never moves is merged into one mesh per material: the near side (two draws, in the shadow pass), the
+  // car park and the far side (two draws each, out of it: the shadow map ends at the street and the alley; the far side
+  // drawn only when the camera reaches across the street, farTick). Each neighbour stays a mesh of its own (culled when
+  // off screen), out of the shadow pass as today's, in a material of its own: the kit's with a small emissive map that
+  // lights its windows at night (each pane's night-light slot is in its uv.v; nightWindows deals out each night which
+  // slots are lit, lightTick sets the strength)
   const NEIGHBOURS = [['block_1', -4.6, -5], ['block_2', 5, -5.2], ['block_3', 16, -5], ['block_4', 27.5, -5.3], ['block_5', 38, -5], ['block_6', -5, 5], ['block_7', -5, 16]];
-  let blockMat = null;
+  const SLOTS = 16; // (outside.py: uv.v = (slot + 0.5) / 16 in Blender's uv, flipped by glTF: slot k is the map's row 15 - k)
+  let blockMat = null, blockMap = null, blockNight = null;
+  // the night's lights in the neighbours' windows: slot 0 never lit, 1 a shop window (bright), 2 a shop's door (dim),
+  // 3..15 the windows' slots, dealt out afresh each night (from the day's number: the same all night, another the next)
+  // as about four in ten bright, two dim, one a television's mint, the rest dark
+  const LIGHT = { none: [0, 0, 0], bright: [255, 214, 150], dim: [190, 120, 62], tv: [96, 160, 150] };
+  function nightWindows() {
+    const night = Math.floor((S.DAY.start + G().t / S.DAY.len * 24 - 12) / 24); // (a night runs from one noon to the next)
+    if (!blockMap || night === blockNight) return;
+    blockNight = night;
+    const deal = ['bright', 'bright', 'bright', 'bright', 'bright', 'dim', 'dim', 'dim', 'tv', 'none', 'none', 'none', 'none'];
+    let h = (night * 2654435761) >>> 0;
+    for (let i = deal.length - 1; i > 0; i--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9) >>> 0; const j = h % (i + 1); [deal[i], deal[j]] = [deal[j], deal[i]]; }
+    const slot = ['none', 'bright', 'dim', ...deal], d = blockMap.image.data;
+    slot.forEach((k, i) => d.set([...LIGHT[k], 255], (SLOTS - 1 - i) * 4));
+    blockMap.needsUpdate = true;
+  }
   function toyOutside() {
-    const z1 = P.BUILDING.z1, t = new THREE.Group();
-    const at = (name, x, z, ry = 0, y = 0, s = 1) => placed(t, own('outside', name), x, y, z, ry, s);
-    // the neighbours' material: rows of the map (v from 0): a television's light, a dim room, a bright one, no light
-    const px = [[96, 160, 150], [190, 120, 62], [255, 214, 150], [0, 0, 0]].flatMap((c) => [...c, 255]);
-    const map = new THREE.DataTexture(new Uint8Array(px), 1, 4, THREE.RGBAFormat);
-    map.colorSpace = THREE.SRGBColorSpace; map.magFilter = map.minFilter = THREE.NearestFilter; map.needsUpdate = true;
-    blockMat = toyMaterial({ vertexColors: true, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0, name: 'toy_blocks' });
+    const z1 = P.BUILDING.z1, t = new THREE.Group(), far = new THREE.Group(), plot = new THREE.Group();
+    const at = (name, x, z, ry = 0, y = 0, s = 1, g = t) => placed(g, own('outside', name), x, y, z, ry, s);
+    // the neighbours' material: the kit's, with the night lights' map (a row per slot)
+    blockMap = new THREE.DataTexture(new Uint8Array(SLOTS * 4), 1, SLOTS, THREE.RGBAFormat);
+    blockMap.colorSpace = THREE.SRGBColorSpace; blockMap.magFilter = blockMap.minFilter = THREE.NearestFilter;
+    nightWindows();
+    blockMat = toyMaterial({ vertexColors: true, emissive: '#ffffff', emissiveMap: blockMap, emissiveIntensity: 0, name: 'toy_blocks' });
     blockMat.defines = { TOY_KIT: '' };
     for (const [name, x, z] of NEIGHBOURS) {
       const b = placed(outside, own('outside', name), x, 0, z);
       b.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; if (o.material === toyKit()) o.material = blockMat; });
       const l = b.userData.lamp; if (l) { streetLamps.push({ x: x + l[0], z: z + l[2], r: 2.6, k: 0.7 }); outside.add(glow([[x + l[0], l[1], z + l[2]]], 0.55)); } // (the alley's lamp over the back door)
     }
-    // the pavement: trees, the lamps (their heads glow at night; toyLampList lights the ground under them)
-    [-6, 9, 24.5, 36].forEach((x, i) => at(i % 2 ? 'tree_round' : 'tree', x, z1 + 3.4, i * 1.7));
+    // the pavement: trees (three shapes, at today's places), the lamps (their heads glow at night; toyLampList lights the
+    // ground under them)
+    [['tree_round', -6], ['tree', 9], ['tree_slim', 24.5], ['tree_round', 36]].forEach(([name, x], i) => at(name, x, z1 + 3.4, 0.6 + i * 1.7));
     const heads = [];
     for (const x of [1.5, 17, 31]) { const h = at('street_lamp', x, z1 + 3.7).userData.head || [0, 3.45, 0.85]; streetLamps.push({ x: x + h[0], z: z1 + 3.7 + h[2] }); heads.push([x + h[0], h[1], z1 + 3.7 + h[2]]); }
     outside.add(glow(heads, 0.9));
@@ -424,8 +446,50 @@ export async function createWorld(game, markerEl) {
     // the alley: the low wall (2 m modules along z, the pier at the street end), the dumpster
     for (let z = 1; z < 22; z += 2) at(z > 20 ? 'low_wall_end' : 'low_wall', P.BUILDING.x1 + 4.2, z, -Math.PI / 2);
     at('dumpster', P.BUILDING.x1 + 2.2, 1.4);
+    // across the street (the far pavement, z1 + 13.1 .. 17.1): its curb, a garden wall along its back with a hedge on it,
+    // a bench and a bin facing the street; beyond the wall a little park of raked gravel, two staggered rows of trees (clear
+    // of the truck's stop at x 8 on the far lane, from this camera) and benches under them
+    const fz = z1 + 13.1;
+    for (let x = -16; x < 50; x += 10) at('curb', x, fz + 0.1, Math.PI, -0.02, 1, far);
+    for (let x = -18.5; x < 50; x += 5) at('garden_wall', x, fz + 4.1, 0, 0, 1, far);
+    at('bench_street', 28.5, fz + 3.4, Math.PI, 0, 1, far); at('bin_street', 26.9, fz + 3.5, 0, 0, 1, far);
+    [['tree_round', -14], ['tree', -3.5], ['tree_slim', 8], ['tree_round', 19], ['tree', 30], ['tree_slim', 41]].forEach(([name, x], i) => at(name, x, fz + 6.0, 0.9 + i * 2.3, 0, 1, far));
+    [['tree_slim', -8.5], ['tree_round', 13.5], ['tree', 35.5]].forEach(([name, x], i) => at(name, x, fz + 10.8, 2.0 + i * 1.9, 0, 1, far)); // (a second row, staggered)
+    for (const x of [2.3, 24.5, 35.5]) at('bench_street', x, fz + 5.2, 0, 0, 1, far);
+    // the car park beyond the alley (x 32.75 .. 46.25, in front of the workshop): two rows of bays 2.6 m wide, an aisle
+    // and the way in from the street between them, an apron before the workshop's doors; two parked cars, the sign, a
+    // garden wall along the pavement either side of the way in
+    plane(13.5, 20.4, toyFloorMat('concrete', 32.75, 21.4, 13.5, 20.4, 0, 0) || M('#beb1a0'), 39.5, 11.2, -0.012);
+    for (const [x0, x1] of [[33.2, 37.9], [41.6, 46.0]]) for (let z = 6.0; z < 21; z += 2.6) { const d = at('lane_dash', (x0 + x1) / 2, z, 0, -0.008, 1, plot); d.scale.set((x1 - x0) / 2.2, 1, 0.55); }
+    at('car', 35.4, 9.9, -Math.PI / 2, 0, 1, plot); at('car_2', 43.9, 15.1, Math.PI / 2, 0, 1, plot);
+    at('parking_sign', 38.05, 21.75, -0.5, 0, 1, plot);
+    for (const x of [34.95, 44.95]) at('garden_wall', x, 22.05, 0, 0, 1, plot);
     for (const m of mergeByMaterial(t)) outside.add(m);
+    for (const m of mergeByMaterial(plot)) { m.castShadow = false; outside.add(m); } // (beyond the shadow map's reach)
+    // the far side: its merged meshes and the park's gravel, drawn only when the camera reaches across the street (farTick)
+    farSide = new THREE.Group(); outside.add(farSide);
+    for (const m of mergeByMaterial(far)) { m.castShadow = false; farSide.add(m); }
+    farSide.add(plane(70, 24, toyFloorMat('gravel', -21, fz + 28.3, 70, 24, 0, 0) || M('#d9c6a5'), 14, fz + 16.3, -0.012));
+    FAR_BOXES.push(new THREE.Box3(new THREE.Vector3(-21, -0.05, fz - 0.05), new THREE.Vector3(49, 0.12, fz + 0.3)), // (the curb)
+      new THREE.Box3(new THREE.Vector3(-21, -0.05, fz + 3.0), new THREE.Vector3(49, 4.5, fz + 28.3))); // (the rest: the bench, the wall, the park)
   }
+  // (toy look) the far side of the street is drawn only when the camera reaches across the street (its long strip's
+  // bounding sphere would draw it in every view, the full view among them, where none of it shows): whether any of its
+  // boxes is in the picture. The camera is orthographic: the image of a box is the sum of the images of its three edges
+  // (a zonotope in the screen's -1..1 square), tested against the screen's square on their five axes
+  let farSide = null;
+  const FAR_BOXES = [], fp = new THREE.Vector3();
+  function boxInView(b) {
+    fp.copy(b.min).project(camera);
+    const o = [fp.x, fp.y], e = [[b.max.x, b.min.y, b.min.z], [b.min.x, b.max.y, b.min.z], [b.min.x, b.min.y, b.max.z]].map(([x, y, z]) => { fp.set(x, y, z).project(camera); return [fp.x - o[0], fp.y - o[1]]; });
+    const c = [o[0] + (e[0][0] + e[1][0] + e[2][0]) / 2, o[1] + (e[0][1] + e[1][1] + e[2][1]) / 2];
+    for (const n of [[1, 0], [0, 1], ...e.map(([x, y]) => [-y, x])]) {
+      const r = e.reduce((sum, [x, y]) => sum + Math.abs(n[0] * x + n[1] * y), 0) / 2;
+      if (Math.abs(n[0] * c[0] + n[1] * c[1]) > r + Math.abs(n[0]) + Math.abs(n[1])) return false;
+    }
+    return true;
+  }
+  function farTick() { if (farSide) { camera.updateMatrixWorld(); farSide.visible = FAR_BOXES.some(boxInView); } }
 
   // ---------- walls ----------
   const lvNow = (room) => (room && G().rooms[room] ? G().rooms[room].lv : 0);
@@ -503,7 +567,7 @@ export async function createWorld(game, markerEl) {
     const g = new THREE.Group(); roomsG.add(g);
     const lv = lvNow(room), st = styleOf(room, lv);
     const w = R.x1 - R.x0, d = R.z1 - R.z0;
-    const fl = TOY ? new THREE.Mesh(planeGeo(w, d), (lv > 0 && toyFloorMat(TOY_FLOOR[room], R.x0, R.z1, w, d)) || floorMat(st.floor, w, d)) // (toy look: baked)
+    const fl = TOY ? new THREE.Mesh(planeGeo(w, d), toyFloorMat(lv > 0 ? TOY_FLOOR[room] : 'screed', R.x0, R.z1, w, d) || floorMat(st.floor, w, d)) // (toy look: baked; a ruin's bare screed)
       : new THREE.Mesh(new THREE.PlaneGeometry(w, d), floorMat(st.floor, w, d));
     fl.rotation.x = -Math.PI / 2; fl.position.set((R.x0 + R.x1) / 2, 0.005, (R.z0 + R.z1) / 2); fl.receiveShadow = true; fl.userData.room = room;
     g.add(fl); floors.push(fl);
@@ -1579,7 +1643,7 @@ export async function createWorld(game, markerEl) {
     lampMat.opacity = night; poolMat.opacity = night * 0.35;
     roomGlowMat.opacity = night * 0.32;
     if (TOY) poolMat.opacity = roomGlowMat.opacity = 0; // (toy look: the lamps light the ground themselves, toyLampList)
-    if (blockMat) blockMat.emissiveIntensity = Math.min(1.2, night * 1.2 + dusk * 0.2); // (toy look: the neighbours' windows, toyOutside)
+    if (blockMat) { blockMat.emissiveIntensity = Math.min(1.2, night * 1.2 + dusk * 0.2); nightWindows(); } // (toy look: the neighbours' windows, toyOutside)
     if (haloMat) { haloMat.opacity = Math.min(1, night * 1.1); for (const m of halos) m.visible = haloMat.opacity > 0.01; } // (toy look: the lamps' glow, glow())
     for (const m of roomGlow.children) m.visible = lvNow(m.userData.room) > 0;
   }
@@ -1802,6 +1866,7 @@ export async function createWorld(game, markerEl) {
     camera.lookAt(cam.x, 0, cam.z);
     camera.setViewOffset(W, Hh, 0, cam.shift, W, Hh);
     camera.updateProjectionMatrix();
+    if (TOY) farTick(); // (toy look: the far side of the street, toyOutside)
   }
   const clampCam = () => { cam.x = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, cam.x)); cam.z = Math.max(BOUNDS.z0, Math.min(BOUNDS.z1, cam.z)); };
   function panBy(dx, dy) { // screen pixels → ground
