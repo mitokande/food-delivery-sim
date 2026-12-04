@@ -233,6 +233,15 @@ async function loadSurfaces() {
     }));
   } catch (e) { console.warn('idle4 toy surfaces', e); }
 }
+// (toy look) the pictures on the kitchen's dish signs: each dish rendered from our own food kit (tools/blender/food.py,
+// assets/toylook/sign-<dish>.webp)
+const SIGN_TEX = {};
+async function loadSigns() {
+  const ld = new THREE.TextureLoader();
+  await Promise.all(S.DISHES.map(async (d) => {
+    try { const t = await ld.loadAsync(`assets/toylook/sign-${d.id}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SIGN_TEX[d.id] = t; } catch (e) { console.warn('idle4 toy sign', d.id, e); }
+  }));
+}
 // which floor each room has once built (in ruins, at level 0, every room has the bare screed)
 const TOY_FLOOR = { dining: 'checker', kitchen: 'tile', entrance: 'terrazzo', cashier: 'terrazzo', staff: 'planks', terrace: 'deck', office: 'carpet', bay: 'pavers' };
 // a baked floor on a plane over x0..x0 + w, z1 - d..z1 (the plane's own uv: u along +x, v along -z, as the bake's bevel
@@ -297,10 +306,11 @@ function wallSegments() {
 // ---------------------------------------------------------------- the view
 export async function createWorld(game, markerEl) {
   const G = () => game.G;
-  await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), !TOY && loadKit('cars'),
+  await Promise.all([!TOY && loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), !TOY && loadKit('cars'),
     TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadKit('rooms'), TOY && loadKit('outside'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; }),
     TOY && loadKit('people'), TOY && import('./people.js').then((m) => { people = m; }),
-    TOY && loadKit('garage'), TOY && import('./garage.js').then((m) => { garage = m; })]); // (toy look: our own dining-hall, kitchen, front-of-house, back rooms' and surroundings' kits, the baked floors, the walls, the people, the vehicles)
+    TOY && loadKit('garage'), TOY && import('./garage.js').then((m) => { garage = m; }),
+    TOY && loadKit('meals').then(() => hasKit('meals') && loadSigns())]); // (toy look: our own dining-hall, kitchen, front-of-house, back rooms' and surroundings' kits, the baked floors, the walls, the people, the vehicles, the food)
   // (toy look) our own vehicles and mailbox (garage.js): the couriers' motors, Victor's truck, the tour van; the kit
   // didn't load: today's (the car kit fetched only then)
   const toyRides = TOY && !!garage?.garageReady();
@@ -311,6 +321,11 @@ export async function createWorld(game, markerEl) {
   // (toy look) our own people (people.js): everyone in the scene is put together from the people kit; it didn't load:
   // today's characters
   const toyPpl = TOY && !!people?.peopleReady();
+  // (toy look) our own food (the kit `meals`, tools/blender/food.py): every dish plated, carried, on the pass and left on
+  // a table, the delivery bag, the food on the stations and their signs; today's food kit is fetched only where today's
+  // pieces are still used (the food kit, or a kit whose rooms would fall back on today's food, didn't load)
+  const toyMeals = TOY && hasKit('meals');
+  if (TOY && !(toyMeals && backKit && toyRides)) await loadKit('food');
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#9cc3d3');
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 300);
@@ -334,6 +349,57 @@ export async function createWorld(game, markerEl) {
   const roomsG = new THREE.Group(); scene.add(roomsG);
   const actors = new THREE.Group(); scene.add(actors);
   const dyn = new THREE.Group(); scene.add(dyn); // (plates)
+  // (toy look) the food as instances: a dish, the dirty plate or a bag is an anchor (an empty Object3D put where today's
+  // plated() group goes: on a table, on the pass, on the bay's counter, in someone's hands), and every frame the anchors
+  // on show are written into one instanced mesh per kind (its body; its card for those resting on something, not for
+  // those carried), so all the food in the building is a handful of draws, whatever the number of plates
+  const meals = new Map(), anchors = new Set(), mealOn = new Map(); // (kind → its meshes; the anchors; kind → those on show)
+  function meal(kind, rest = true) { const a = new THREE.Object3D(); a.userData.meal = kind; a.userData.rest = rest; anchors.add(a); return a; }
+  function mealKind(kind) {
+    if (!meals.has(kind)) {
+      let body = null, card = null;
+      getNode('meals', kind)?.traverse((o) => { if (o.isMesh) { if (/toy_shadow/.test(o.material?.name)) card = o.geometry; else body = o.geometry; } });
+      meals.set(kind, { geo: [body, card], mesh: [null, null], cap: 0 });
+    }
+    return meals.get(kind);
+  }
+  function mealGrow(k, cap) { // (room for cap instances: made again, twice as large, when the hall fills up)
+    k.cap = cap;
+    k.mesh = k.geo.map((geo, i) => {
+      if (k.mesh[i]) { k.mesh[i].removeFromParent(); k.mesh[i].dispose(); }
+      if (!geo) return null;
+      const m = new THREE.InstancedMesh(geo, i ? toyShadow() : toyKit(), cap);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false;
+      m.castShadow = m.receiveShadow = !i; if (i) m.renderOrder = -1;
+      dyn.add(m);
+      return m;
+    });
+  }
+  function mealsTick() {
+    for (const list of mealOn.values()) list.length = 0;
+    for (const a of anchors) {
+      if (!a.parent) { anchors.delete(a); continue; } // (taken off the table, out of the hands)
+      let p = a;
+      while (p && p.visible && p !== scene) p = p.parent;
+      if (p !== scene) continue; // (hidden: a courier out on the motor)
+      if (!mealOn.has(a.userData.meal)) mealOn.set(a.userData.meal, []);
+      mealOn.get(a.userData.meal).push(a);
+    }
+    for (const [kind, list] of mealOn) {
+      const k = mealKind(kind), n = [0, 0];
+      if (list.length > k.cap) mealGrow(k, Math.max(16, 2 ** Math.ceil(Math.log2(list.length))));
+      for (const a of list) {
+        a.updateWorldMatrix(true, false);
+        k.mesh[0]?.setMatrixAt(n[0]++, a.matrixWorld);
+        if (k.mesh[1] && a.userData.rest) k.mesh[1].setMatrixAt(n[1]++, a.matrixWorld);
+      }
+      k.mesh.forEach((m, i) => {
+        if (!m || (!n[i] && !m.visible)) return;
+        m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = true;
+        if (n[i]) m.computeBoundingSphere();
+      });
+    }
+  }
   const floors = []; // pickable floor meshes (userData.room)
   const SEGS = wallSegments();
 
@@ -808,10 +874,36 @@ export async function createWorld(game, markerEl) {
     icecream: [['ice-cream', 0.18, -0.25, -0.44], ['ice-cream-cup', 0.16, 0.25, -0.44]], // (on the shelf behind the tubs)
   };
   function toyStation(dish) {
+    if (toyMeals) return mealStation(dish);
     const g = new THREE.Group(), s = own('kitchen', `station_${dish}`), { top, post } = s.userData;
     g.add(s);
     for (const [name, size, x, z, ry = 0, dy = 0] of TOY_FOOD[dish] || []) { const n = food(name, size); n.position.set(x, top + dy, z); n.rotation.y = ry; g.add(n); }
     dishPost(g, dish, post[0], post[1], post[2]);
+    return g;
+  }
+
+  // (toy look) with our own food (the meals kit): the station, the food cooking on it (`prep_<dish>`, made at the
+  // station's origin) and the dish's sign on its post (`dish_sign` at the station's `post`) merged into one mesh per
+  // material, once per dish (two draws a station: the body, its card), and the sign's picture on a disc over its cream
+  // face (assets/toylook/sign-<dish>.webp: the dish rendered from our own kit; one material a dish)
+  const stationRows = new Map(), signFaces = new Map();
+  let signGeo = null;
+  function mealStation(dish) {
+    const g = new THREE.Group();
+    if (!stationRows.has(dish)) {
+      const tmp = new THREE.Group(), st = own('kitchen', `station_${dish}`), sign = own('meals', 'dish_sign');
+      sign.position.fromArray(st.userData.post);
+      tmp.add(st, own('meals', `prep_${dish}`), sign);
+      stationRows.set(dish, mergeByMaterial(tmp));
+    }
+    for (const m of stationRows.get(dish)) g.add(m.clone());
+    const post = getNode('kitchen', `station_${dish}`).userData.post, ex = getNode('meals', 'dish_sign').userData;
+    if (!signGeo) signGeo = new THREE.CircleGeometry(ex.face_r, 24);
+    if (!signFaces.has(dish)) signFaces.set(dish, toyMaterial({ map: SIGN_TEX[dish] || null, color: SIGN_TEX[dish] ? '#ffffff' : '#fbf3e2', roughness: 0.4 }));
+    const face = new THREE.Mesh(signGeo, signFaces.get(dish));
+    face.position.set(post[0] + ex.face[0], post[1] + ex.face[1], post[2] + ex.face[2]); face.rotation.set(-ex.face_tilt, ex.face_yaw, 0, 'YXZ');
+    face.receiveShadow = true;
+    g.add(face);
     return g;
   }
 
@@ -1386,8 +1478,13 @@ export async function createWorld(game, markerEl) {
     if (v.carry) { v.carry.removeFromParent(); v.carry = null; }
     v.carryKey = key;
     if (!dish || !v.c) return;
-    const p = dish === 'bag' ? food('bag', 0.42) : plated(dish);
-    if (v.c.toy) { v.c.holdIn.add(p); p.position.set(...v.c.holdAt); v.carry = v.c.held = p; return; } // (toy look: between the mittens, on the torso: it sways with them)
+    const kind = dish === 'bag' ? 'bag' : 'dish_' + dish;
+    const p = toyMeals ? meal(kind, false) : dish === 'bag' ? food('bag', 0.42) : plated(dish);
+    if (v.c.toy) { // (toy look: between the mittens, on the torso: it sways with them; our food a little lower and further out, clear of the belly and the chin: its `carry`)
+      v.c.holdIn.add(p); p.position.set(...v.c.holdAt);
+      if (toyMeals) { const off = getNode('meals', kind)?.userData.carry; if (off) p.position.x += off[0], p.position.y += off[1], p.position.z += off[2]; }
+      v.carry = v.c.held = p; return;
+    }
     p.scale.multiplyScalar(1 / CH); p.position.set(0, 0.5, 0.2); v.c.obj.add(p); v.carry = p;
   }
   const DICON = (id) => `<img class="ic" src="${ART('dish-' + id)}" alt="">`;
@@ -1434,7 +1531,7 @@ export async function createWorld(game, markerEl) {
         v.plateKey = eating;
         if (eating) {
           const sp = P.SPOTS[c.seat], t = (c.seat[0] === 'd' ? P.TABLES.dining : P.TABLES.terrace)[+c.seat.split(':')[1]];
-          v.plate = plated(eating); v.plate.position.set(t.x + (sp.x < t.x ? -0.24 : 0.24), H.table + 0.005, t.z); dyn.add(v.plate);
+          v.plate = toyMeals ? meal('dish_' + eating) : plated(eating); v.plate.position.set(t.x + (sp.x < t.x ? -0.24 : 0.24), H.table + (toyMeals ? 0 : 0.005), t.z); dyn.add(v.plate); // (toy look: ours on the top, its card on it)
         }
       }
     }
@@ -1645,7 +1742,7 @@ export async function createWorld(game, markerEl) {
     for (const p of g.pass) {
       live.add(p.id);
       let m = passPlates.get(p.id);
-      if (!m) { m = plated(p.dish); dyn.add(m); passPlates.set(p.id, m); }
+      if (!m) { m = toyMeals ? meal('dish_' + p.dish) : plated(p.dish); dyn.add(m); passPlates.set(p.id, m); }
       const i = S.DISHES.findIndex((d) => d.id === p.dish), k = n[p.dish] = (n[p.dish] || 0) + 1;
       m.position.set(P.STATION_X(i) - 0.35 + ((k - 1) % 3) * 0.35, H.counter + 0.07, P.PASS.z + (k > 3 ? 0.15 : 0));
     }
@@ -1813,7 +1910,12 @@ export async function createWorld(game, markerEl) {
   const bagViews = [];
   function syncBags() {
     const n = Math.min(6, G().bags.length);
-    while (bagViews.length < n) { const b = food('bag', 0.36); b.position.set(22.1 + (bagViews.length % 3) * 0.42, KST + 0.01, 0.65 + Math.floor(bagViews.length / 3) * 0.32); dyn.add(b); bagViews.push(b); }
+    while (bagViews.length < n) {
+      const i = bagViews.length, b = toyMeals ? meal('bag') : food('bag', 0.36);
+      if (toyMeals) b.position.set(22.27 + (i % 3) * 0.34, KST, 0.6 + Math.floor(i / 3) * 0.3); // (toy look: ours on the counter's top, within its 1.25 m)
+      else b.position.set(22.1 + (i % 3) * 0.42, KST + 0.01, 0.65 + Math.floor(i / 3) * 0.32);
+      dyn.add(b); bagViews.push(b);
+    }
     while (bagViews.length > n) bagViews.pop().removeFromParent();
   }
   // plates left on a table until a waiter clears it
@@ -1823,6 +1925,11 @@ export async function createWorld(game, markerEl) {
     for (const seat in g.dirty) {
       if (dirtyViews.has(seat)) continue;
       const sp = P.SPOTS[seat], [pre, i] = seat.split(':'), t = (pre === 'd' ? P.TABLES.dining : P.TABLES.terrace)[+i];
+      if (toyMeals) { // (toy look: ours, its cup on the side away from the table's middle, turned a little by the seat)
+        const left = sp.x < t.x, p = meal('dish_dirty');
+        p.position.set(t.x + (left ? -0.24 : 0.24), H.table, t.z); p.rotation.y = (left ? Math.PI : 0) + ((+i * 7 + (left ? 3 : 0)) % 5 - 2) * 0.22;
+        dyn.add(p); dirtyViews.set(seat, p); continue;
+      }
       const p = new THREE.Group(); p.add(food('plate', 0.3));
       for (let k = 0; k < 3; k++) ball(0.025, M('#8a5a2e'), (k - 1) * 0.05, 0.03, (k % 2) * 0.04, p);
       const cup = food('cup', 0.1); cup.position.set(0.1, 0, -0.1); p.add(cup);
@@ -2058,6 +2165,7 @@ export async function createWorld(game, markerEl) {
     syncStaff(dt, false);
     syncPass();
     syncBikes(dt); syncBags(); syncDirty(); syncManagers(dt);
+    if (toyMeals) mealsTick(); // (toy look: the food's instances, after everyone has moved)
     syncTips();
     syncMailbox(dt);
     lightTick();

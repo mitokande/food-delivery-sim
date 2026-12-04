@@ -1,7 +1,7 @@
 """Validate a kit of the toy look (assets/models/diner.glb, kitchen.glb) against the kit contract
 (design/ferdis-toy-look.md) and the scene facts.
 
-    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front|rooms|outside|garage]
+    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front|rooms|outside|garage|meals]
 
 The kit is named by --kit, else by the file's name.
 
@@ -43,6 +43,13 @@ Exits non-zero, listing every problem, when a rule is broken.
       his bottom on the cushion, his soles at the back of the leg shield, his mittens round the grips, nothing of him
       inside the motor (the box clears his helmet); the truck and the van at today's lengths (5.6 and 4.6 m), the
       mailbox's flag pivot and height, the tip's, the puff's and the scaffolding's sizes.
+    * the food (meals.glb): the food's colours (food.py FOOD) allowed in this kit; every dish within 0.31 x 0.31 m and
+      0.23 m tall, its `carry`; the bag within 0.26 x 0.18 x 0.2 m (the motors' boxes are 0.4 m and more inside); each
+      station's food (`station` mount: the station's origin) within its station, resting on it (every part within 1.2 cm
+      of the station or of the food under it, nothing sunk into it) and clear of the sign's post and disc; the sign's
+      extras, its foot on the top, its disc clear of every station; carried (people.glb posed in `holding-both`: a waiter,
+      a cook, a courier, the owner, every head) each dish and the bag at the hold point + `carry` with nothing of it inside
+      the carrier and between the mittens; on a table in front of a seated guest (`sit`), nothing of it inside the guest.
     * card: flat at y = 0.012 above its surface, rgb white, alpha <= 0.5, 0 along its rim, covering the footprint.
 """
 import bpy, os, sys, json, struct, math
@@ -128,8 +135,15 @@ GARAGE = {
 # hair (people.py PPL) on the tour van's guests
 RIVAL = ['#8a5aa3', '#663a80', '#43264f', '#dbe36c', '#b9c63a', '#7f8c22']
 SKIN_HAIR = ['#f8dac2', '#efbf98', '#d79f70', '#a9704a', '#6f4932', '#332e37', '#5b3b29', '#8c522f', '#cf6b34', '#e6bd6c', '#bcb6b0']
-EXTRA_PAL = {'food_truck': RIVAL, 'tour_van': SKIN_HAIR} if KIT == 'garage' else {}
-MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT, 'rooms': ROOMS, 'outside': OUTSIDE, 'garage': GARAGE}[KIT]
+# (meals: 'station' = what stands on a station, at the station's origin, no card; 'sign' = stands on the station's top at
+# its `post`, no card)
+DISHES = ['burger', 'hotdog', 'doner', 'pizza', 'noodle', 'fish', 'sushi', 'icecream']
+MEALS = {**{f'dish_{d}': ('table', 420) for d in DISHES}, 'dish_dirty': ('table', 330), 'bag': ('table', 300),
+         **{f'prep_{d}': ('station', 420) for d in DISHES}, 'dish_sign': ('sign', 280)}
+# the food's colours (food.py FOOD), allowed in the meals kit only
+FOOD_PAL = ['#e0974c', '#f3c98b', '#6b3b29', '#86c447', '#c55a3b', '#f6cd5c', '#e9a94a', '#f2d98f', '#f58a63', '#f39cb4', '#c9985f']
+EXTRA_PAL = {'food_truck': RIVAL, 'tour_van': SKIN_HAIR} if KIT == 'garage' else {n: FOOD_PAL for n in MEALS} if KIT == 'meals' else {}
+MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT, 'rooms': ROOMS, 'outside': OUTSIDE, 'garage': GARAGE, 'meals': MEALS}[KIT]
 IDS = {0, 1, 2, 3, 5, 7, 9, 10}
 PALETTE = ['#e0524a', '#c8312f', '#8f1f24', '#fbf3e2', '#f3e6cf', '#d9c6a5', '#8fd3c3', '#5fb7a6', '#3d8a7c',
            '#d18a52', '#b5693a', '#7d4526', '#e3e8ee', '#b9c0c8', '#7c8490', '#4a4856', '#2b2a33', '#fbf6ea',
@@ -592,6 +606,231 @@ def garage_facts(name, o, mount, me, mp, P, col, uv, lo, hi, size, ex, notes):
     if name == 'scaffold_tube' and (abs(size[0] - 1.0) > 0.005 or max(size[1], size[2]) > 0.12):
         fail(f'{name}: {size} (1 m along x)')
 
+# ---------------------------------------------------------------- the food (world.js: today's places)
+MEAL = {}      # name -> (its points, its faces, extras), glTF axes
+
+def meals_facts(name, o, mount, me, mp, P, lo, hi, size, ex, notes):
+    pts = {i: Vector(P[i]) for p in mp for i in p.vertices}
+    MEAL[name] = (pts, [list(p.vertices) for p in mp], ex)
+    if mount == 'table' and name != 'bag':
+        if size[0] > 0.312 or size[2] > 0.312:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f} (within 0.31: between the mittens, 0.24 m out on a table, 0.35 m apart on the pass)')
+        if hi[1] > 0.23:
+            fail(f'{name}: {hi[1]:.3f} tall (carried under the chin: 0.23 at most)')
+    if name == 'bag' and (size[0] > 0.26 or size[2] > 0.18 or hi[1] > 0.2):
+        fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.3f} tall (within 0.26 x 0.18, 0.2 tall: carried, in a motor\'s box)')
+    if (name.startswith('dish_') and name not in ('dish_dirty', 'dish_sign') or name == 'bag') and len(ex.get('carry') or []) != 3:
+        fail(f'{name}: extras `carry` missing')
+    if mount == 'station':
+        if max(-lo[0], hi[0]) > 0.665 or max(-lo[2], hi[2]) > 0.645 or lo[1] < 0.6:
+            fail(f'{name}: reaches x {lo[0]:.3f}..{hi[0]:.3f}, z {lo[2]:.3f}..{hi[2]:.3f}, from y {lo[1]:.3f} (off its station)')
+    if name == 'dish_sign':
+        for k in ('face', 'face_r', 'face_yaw', 'face_tilt'):
+            if k not in ex:
+                fail(f'{name}: extras `{k}` missing')
+        if hi[1] < 1.3 or size[0] > 0.45 or size[2] > 0.45:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.3f} tall (today\'s picture: 0.5 m at 1.2 m over the top)')
+
+def mesh_tree(pts, faces):
+    vs = [pts[i] for i in sorted(pts)]
+    idx = {i: k for k, i in enumerate(sorted(pts))}
+    return BVHTree.FromPolygons(vs, [[idx[i] for i in f] for f in faces])
+
+AXES = [Vector(d) for d in ((0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1))]
+
+def crossings(tree, p, d):
+    n, q = 0, p.copy()
+    while True:
+        h = tree.ray_cast(q, d, 5.0)
+        if h[0] is None:
+            return n
+        n += 1
+        q = h[0] + d * 1e-4
+
+def inside(tree, p, axes=1):
+    """how deep p is inside a closed shell of tree (0 outside): the nearest face looks away from it and an odd number of
+    faces lie over it (a thin open plate is never inside); with axes 6 (the people, whose parts are open at the neck and
+    the sleeves) the faces are counted along the six axis directions and at least five must be odd."""
+    hit = tree.find_nearest(p)
+    if hit[0] is None or (p - hit[0]).dot(hit[1]) >= 0:
+        return 0.0
+    odd = sum(crossings(tree, p, d) % 2 for d in AXES[:axes])
+    return (p - hit[0]).length if odd >= max(1, axes - 1) else 0.0
+
+def people_posed(look, clip):
+    """people.glb's parts posed at a clip's first key (people_check's posing), glTF axes: [(point, bone, part)]."""
+    sys.argv = [sys.argv[0]]
+    sys.path.insert(0, HERE)
+    import people as PP
+    from mathutils import Matrix, Quaternion
+    pg = os.path.join(ROOT, 'assets', 'models', 'people.glb')
+    dd = open(pg, 'rb').read()
+    cl = struct.unpack('<I', dd[12:16])[0]
+    PJ = json.loads(dd[20:20 + cl])
+    PB = dd[20 + cl + 8:]
+    def acc(i):
+        a = PJ['accessors'][i]
+        bv = PJ['bufferViews'][a['bufferView']]
+        n = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        vals = struct.unpack_from('<%df' % (a['count'] * n), PB, bv.get('byteOffset', 0) + a.get('byteOffset', 0))
+        return [tuple(vals[k * n:(k + 1) * n]) for k in range(a['count'])]
+    an = next(a for a in PJ['animations'] if a['name'] == clip)
+    tr = {(PJ['nodes'][c['target']['node']]['name'], c['target']['path']): acc(an['samplers'][c['sampler']]['output'])[0] for c in an['channels']}
+    M = {}
+    for b in PP.BONES:
+        T = Vector(tr.get((b, 'translation'), PP.JOINT[b]))
+        q = tr.get((b, 'rotation'), (0, 0, 0, 1))
+        M[b] = (M[PP.PARENT[b]] if PP.PARENT[b] else Matrix()) @ (Matrix.Translation(T) @ Quaternion((q[3], q[0], q[1], q[2])).to_matrix().to_4x4())
+    rig = next(n for n in PJ['nodes'] if n.get('name') == 'rig')
+    if 'people' not in bpy.data.collections:
+        col = bpy.data.collections.new('people')
+        bpy.context.scene.collection.children.link(col)
+        before = set(bpy.data.objects.keys())
+        bpy.ops.import_scene.gltf(filepath=pg)
+        for ob in bpy.data.objects:
+            if ob.name not in before:
+                ob['people'] = True
+    out = []
+    for ob in bpy.data.objects:
+        if not ob.get('people') or ob.name not in look:
+            continue
+        uv1 = ob.data.uv_layers[1].data
+        polys = []
+        for p in ob.data.polygons:
+            for li, vi in zip(p.loop_indices, p.vertices):
+                b = PP.BONES[int((1.0 - uv1[li].uv[1]) * 16)]
+                out.append((M[b] @ Matrix.Translation(-PP.joint_abs(b)) @ Vector(G(ob.data.vertices[vi].co)), b, ob.name, vi))
+    return out, rig['extras']
+
+def people_tree(posed):
+    """a BVH of the posed parts (each part's faces, their vertices where the pose put them)."""
+    vs, faces, base = [], [], 0
+    for ob in bpy.data.objects:
+        if not ob.get('people'):
+            continue
+        at = {vi: p for p, b, n, vi in posed if n == ob.name}
+        if not at:
+            continue
+        idx = {}
+        for vi, p in at.items():
+            idx[vi] = len(vs)
+            vs.append(p)
+        for p in ob.data.polygons:
+            if all(v in idx for v in p.vertices):
+                faces.append([idx[v] for v in p.vertices])
+    return BVHTree.FromPolygons(vs, faces)
+
+def meals_checks():
+    # the station's food on its station: resting, not sunk, clear of the sign
+    before = set(bpy.data.objects.keys())
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets', 'models', 'kitchen.glb'))
+    st_objs = {o.name: o for o in bpy.data.objects if o.name not in before and o.parent is None and o.type == 'MESH'}
+    sign = MEAL.get('dish_sign')
+    for d in DISHES:
+        name, so = f'prep_{d}', st_objs.get(f'station_{d}')
+        if name not in MEAL or so is None:
+            fail(f'{name}: no station_{d} to check against')
+            continue
+        pts, faces, _ = MEAL[name]
+        slot = {i: (s.material.name if s.material else '') for i, s in enumerate(so.material_slots)}
+        sp = [p for p in so.data.polygons if not slot.get(p.material_index, '').startswith('toy_shadow')]
+        st_pts = {v.index: Vector(G(v.co)) for v in so.data.vertices}
+        st_tree = mesh_tree(st_pts, [list(p.vertices) for p in sp])
+        post = Vector(so['post'])
+        # the parts (faces sharing vertices: a hard edge splits a shape in two); each must lie within 1.2 cm of the station
+        # or of another part (on it, against it: a handle on a wok, the top of a block on its sides)
+        parent = {i: i for i in pts}
+        def root(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        for f in faces:
+            for v in f[1:]:
+                parent[root(v)] = root(f[0])
+        parts = {}
+        for f in faces:
+            parts.setdefault(root(f[0]), []).append(f)
+        sunk, floating = 0.0, []
+        for k, pf in parts.items():
+            own = {v for f in pf for v in f}
+            others = [f for kk, ff in parts.items() if kk != k for f in ff]
+            trees = [st_tree] + ([mesh_tree({v: pts[v] for f in others for v in f}, others)] if others else [])
+            gap = 9.0
+            for v in own:
+                p = pts[v]
+                sunk = max(sunk, inside(st_tree, p))
+                for t in trees:
+                    h = t.find_nearest(p)
+                    if h[0] is not None:
+                        gap = min(gap, h[3])
+            if gap > 0.012:
+                floating.append((round(min(pts[v].x for v in own), 3), round(min(pts[v].y for v in own), 3), round(gap, 3)))
+        near_post = [p for p in pts.values() if math.hypot(p.x - post.x, p.z - post.z) < 0.055 and p.y > post.y - 0.01]
+        clear = 9.0
+        if sign:
+            for p in pts.values():
+                clear = min(clear, math.hypot(p.x - post.x, p.z - post.z))
+        print(f"PREP {name:14s} parts {len(parts):2d}, sunk {sunk:.3f}, floating {len(floating)} {floating[:3]}, nearest to the post {clear:.3f}")
+        if sunk > 0.006:
+            fail(f'{name}: sunk {sunk:.3f} m into its station')
+        if floating:
+            fail(f'{name}: {len(floating)} part(s) float over the station (x, lowest y, gap): {floating[:3]}')
+        if near_post:
+            fail(f'{name}: {len(near_post)} points in the sign\'s post')
+        # the sign's disc clear of the station and of its food (its slab: within 0.26 of its middle, 0.04 of its plane)
+        if sign:
+            sx = sign[2]
+            fc = post + Vector(sx['face'])
+            yaw, tilt = sx['face_yaw'], sx['face_tilt']
+            nrm = Vector((math.sin(yaw) * math.cos(tilt), math.sin(tilt), math.cos(yaw) * math.cos(tilt)))
+            hits = [p for p in list(st_pts.values()) + list(pts.values()) if abs((p - fc).dot(nrm)) < 0.06 and ((p - fc) - nrm * (p - fc).dot(nrm)).length < 0.27]
+            if hits:
+                fail(f'{name}: {len(hits)} points of station_{d} or its food in the sign\'s disc')
+    # carried: every dish and the bag at the hold point + its `carry`, against a waiter, a cook, a courier and the owner
+    looks = {'waiter': ['torso_vest', 'arms_shirt', 'legs_long', 'acc_bowtie', 'acc_apron'],
+             'cook': ['torso_chef', 'arms_long', 'legs_long', 'acc_scarf', 'hat_toque'],
+             'courier': ['torso_hoodie', 'arms_long', 'legs_long', 'acc_satchel', 'hat_helmet'],
+             'owner': ['torso_overalls', 'arms_short', 'legs_long']}
+    people_posed([], 'holding-both')
+    heads = [n for n in bpy.data.objects.keys() if n.startswith('head_') and bpy.data.objects[n].get('people')]
+    for who, look in looks.items():
+        posed, rig = people_posed(look + heads, 'holding-both')
+        tree = people_tree(posed)
+        hold = Vector(rig['hold'])
+        mit = [p for p, b, n, vi in posed if n.startswith('arms') and p.z > hold.z - 0.12]
+        gap_l = min(p.x for p in mit if p.x > 0)
+        gap_r = -max(p.x for p in mit if p.x < 0)
+        for name, (pts, faces, ex) in MEAL.items():
+            if not (name.startswith('dish_') and 'carry' in ex or name == 'bag'):
+                continue
+            at = hold + Vector(ex['carry'])
+            deep, worst = max((inside(tree, at + p, 6), tuple(round(v, 3) for v in at + p)) for p in pts.values())
+            low = [at + p for p in pts.values() if (at + p).y < at.y + 0.04]
+            out = max(max(p.x for p in low) - gap_l, -min(p.x for p in low) - gap_r)
+            need = 0.0         # (how much further out it would have to go to clear the carrier)
+            while need < 0.2 and max(inside(tree, at + Vector((0, 0, need)) + p, 6) for p in pts.values()) > 0.0:
+                need += 0.01
+            print(f"CARRY {who:8s} {name:14s} inside the carrier {deep:.3f} {worst if deep else ''}, clear {need:.2f} further out, its rim "
+                  f"{'past' if out > 0 else 'inside'} the mittens by {abs(out):.3f}")
+            if deep > 0.01:
+                fail(f'{name}: carried by the {who}, {deep:.3f} m inside them')
+            if out > 0.02:
+                fail(f'{name}: carried by the {who}, its rim {out:.3f} m past the mittens')
+    # eaten: on the table 0.24 m out from its middle, the guest on the chair 0.72 m out (and SIT.back 0.06), seated
+    posed, rig = people_posed(['torso_tee', 'arms_short', 'legs_long'] + heads, 'sit')
+    sit_y = 0.27 + 0.06
+    guest = people_tree([(p + Vector((0, sit_y, 0)), b, n, vi) for p, b, n, vi in posed])
+    for name, (pts, faces, ex) in MEAL.items():
+        if not name.startswith('dish_') or name == 'dish_sign':
+            continue
+        at = Vector((0, 0.55, 0.72 + 0.06 - 0.24))
+        deep = max(inside(guest, at + p, 6) for p in pts.values())
+        near = min(guest.find_nearest(at + p)[3] for p in pts.values())
+        print(f"EAT {name:14s} inside the guest {deep:.3f}, nearest {near:.3f}")
+        if deep > 0.005:
+            fail(f'{name}: on the table, {deep:.3f} m inside the seated guest')
+
 # ---------------------------------------------------------------- re-import
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=GLB)
@@ -676,7 +915,7 @@ for name, (mount, budget) in MODELS.items():
     elif mount == 'free':
         if abs((lo[0] + hi[0]) / 2) > 0.01 or abs((lo[1] + hi[1]) / 2) > 0.01 or abs((lo[2] + hi[2]) / 2) > 0.01:
             fail(f'{name}: not centred on its origin')
-    elif mount in ('table', 'glass', 'over'):
+    elif mount in ('table', 'glass', 'over', 'sign'):
         if abs(lo[1]) > 0.003:
             fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the table top')
         if abs((lo[0] + hi[0]) / 2) > 0.02 or abs((lo[2] + hi[2]) / 2) > 0.02:
@@ -736,6 +975,8 @@ for name, (mount, budget) in MODELS.items():
         outside_facts(name, mount, me, mp, P, col, uv, lo, hi, size, ex, notes)
     if KIT == 'garage':
         garage_facts(name, o, mount, me, mp, P, col, uv, lo, hi, size, ex, notes)
+    if KIT == 'meals':
+        meals_facts(name, o, mount, me, mp, P, lo, hi, size, ex, notes)
     # card
     camax = None
     if cp:
@@ -883,6 +1124,8 @@ if KIT == 'garage':
             fail(f'{name}: the rider\'s toes {ex["shield"] - toes:+.3f} m from the back of the leg shield')
         if deep > 0.03:
             fail(f'{name}: the rider dips {deep:.3f} m into the motor ({worst})')
+if KIT == 'meals':
+    meals_checks()
 if KIT == 'front':     # the cakes under the dome: at each radius, lower than the glass there
     dome_y = lambda r: max([y for rd, y in DOME if rd >= r] or [0.0])
     for name, pts in CAKES:

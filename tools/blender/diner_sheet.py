@@ -48,7 +48,7 @@ def inset(sheet, d, path, x, y, tag='45 px/m'):
     d.text((x - im.width + 3, y - im.height - 14), tag, font=f, fill=INK)
 
 stats = json.load(open(os.path.join(RAW, 'stats.json'))) if os.path.exists(os.path.join(RAW, 'stats.json')) else {}
-if KIT in ('kitchen', 'front', 'rooms', 'outside', 'garage'):
+if KIT in ('kitchen', 'front', 'rooms', 'outside', 'garage', 'meals'):
     ORDER = list(stats.keys())
 names = [n for n in ORDER if os.path.exists(os.path.join(CELLS, f'cell-{n}.png'))]
 rows = (len(names) + COLS - 1) // COLS
@@ -67,7 +67,8 @@ TITLE = {'kitchen': "Ferdi's toy diner - kitchen kit  (assets/models/kitchen.glb
          'front': "Ferdi's toy diner - front-of-house kit  (assets/models/front.glb, tools/blender/front.py)",
          'rooms': "Ferdi's toy diner - back rooms' kit  (assets/models/rooms.glb, tools/blender/rooms.py)",
          'outside': "Ferdi's toy diner - surroundings' kit  (assets/models/outside.glb, tools/blender/outside.py)",
-         'garage': "Ferdi's toy diner - garage kit  (assets/models/garage.glb, tools/blender/garage.py)"}
+         'garage': "Ferdi's toy diner - garage kit  (assets/models/garage.glb, tools/blender/garage.py)",
+         'meals': "Ferdi's toy diner - food kit  (assets/models/meals.glb, tools/blender/food.py)"}
 d.text((PAD + 8, 12), TITLE.get(KIT, "Ferdi's toy diner - dining-hall kit  (assets/models/diner.glb, tools/blender/diner.py)"),
        font=font(20), fill=INK)
 d.text((PAD + 8, 38), "game camera (ortho, from +x +z, 0.76 rad down), key light from the upper left, runtime-like shading: "

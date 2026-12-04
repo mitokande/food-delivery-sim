@@ -24,6 +24,9 @@ const PACKED = {
   // (... and its vehicles: the couriers' motors, Victor's truck, the tour van, the mailbox, tools/blender/garage.py;
   // js/idle4/garage.js)
   garage: 'assets/models/garage.glb',
+  // (... and its food: every dish plated, the dirty plate, the delivery bag, the food on the stations, the dish signs,
+  // tools/blender/food.py)
+  meals: 'assets/models/meals.glb',
 };
 const RAW = {
   roads: 'kenney_city-kit-roads', commercial: 'kenney_city-kit-commercial_2.1', suburban: 'kenney_city-kit-suburban_20',

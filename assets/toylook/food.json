@@ -1,0 +1,163 @@
+{
+ "source": "tools/blender/food.py (--fine 3) -> tools/blender/diner_render.py --kit meals --pictures -> tools/blender/food_post.py",
+ "camera": "orthographic, 45 degrees round from the front right, 36 degrees down; the toy light rig",
+ "signs": {
+  "burger": {
+   "file": "sign-burger.webp",
+   "size": [
+    256,
+    256
+   ],
+   "on": "the dish sign over its station (world.js mealStation)"
+  },
+  "hotdog": {
+   "file": "sign-hotdog.webp",
+   "size": [
+    256,
+    256
+   ],
+   "on": "the dish sign over its station (world.js mealStation)"
+  },
+  "doner": {
+   "file": "sign-doner.webp",
+   "size": [
+    256,
+    256
+   ],
+   "on": "the dish sign over its station (world.js mealStation)"
+  },
+  "pizza": {
+   "file": "sign-pizza.webp",
+   "size": [
+    256,
+    256
+   ],
+   "on": "the dish sign over its station (world.js mealStation)"
+  },
+  "noodle": {
+   "file": "sign-noodle.webp",
+   "size": [
+    256,
+    256
+   ],
+   "on": "the dish sign over its station (world.js mealStation)"
+  },
+  "fish": {
+   "file": "sign-fish.webp",
+   "size": [
+    256,
+    256
+   ],
+   "on": "the dish sign over its station (world.js mealStation)"
+  },
+  "sushi": {
+   "file": "sign-sushi.webp",
+   "size": [
+    256,
+    256
+   ],
+   "on": "the dish sign over its station (world.js mealStation)"
+  },
+  "icecream": {
+   "file": "sign-icecream.webp",
+   "size": [
+    256,
+    256
+   ],
+   "on": "the dish sign over its station (world.js mealStation)"
+  }
+ },
+ "icons": {
+  "burger": {
+   "file": "icon-burger.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/story/dish-burger.webp",
+    "assets/ui4/cook/burger.webp"
+   ]
+  },
+  "hotdog": {
+   "file": "icon-hotdog.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/story/dish-hotdog.webp"
+   ]
+  },
+  "doner": {
+   "file": "icon-doner.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/story/dish-doner.webp"
+   ]
+  },
+  "pizza": {
+   "file": "icon-pizza.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/story/dish-pizza.webp"
+   ]
+  },
+  "noodle": {
+   "file": "icon-noodle.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/story/dish-noodle.webp"
+   ]
+  },
+  "fish": {
+   "file": "icon-fish.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/story/dish-fish.webp"
+   ]
+  },
+  "sushi": {
+   "file": "icon-sushi.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/story/dish-sushi.webp"
+   ]
+  },
+  "icecream": {
+   "file": "icon-icecream.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/story/dish-icecream.webp"
+   ]
+  },
+  "bag": {
+   "file": "icon-bag.webp",
+   "size": [
+    512,
+    512
+   ],
+   "could_replace": [
+    "assets/ui4/items/bag.webp"
+   ]
+  }
+ }
+}

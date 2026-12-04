@@ -5,11 +5,12 @@ Status (2026-12-04): the light, the material, the walls, every floor, the furnit
 (the dining hall, the kitchen, the entrance, the cashier, the office, the staff room, the terrace and the courier bay),
 the junk and the bare floor of a room in ruins, the surroundings (the neighbouring buildings, the street, the alley,
 the far side of the street and the car park beyond the alley), the people (every guest, every member of staff, the
-owner, the builder, the managers and the guests of note) and the vehicles (the couriers' motors in their five tiers,
-Victor's food truck, the tour van) with the mailbox, the tips, the scaffolding and the dust puffs are built (see "As
-built" at the end). What the 3D scene still takes from today's kits under the flag is the food (plated, carried, on the
-stations, the dishes left on tables, the delivery bags) and the kitchen's dish pictures; the interface art is today's
-("What is still not ours", under "As built").
+owner, the builder, the managers and the guests of note), the vehicles (the couriers' motors in their five tiers,
+Victor's food truck, the tour van) with the mailbox, the tips, the scaffolding and the dust puffs, and the food (every
+dish on the menu plated, carried, on the pass and left on a table, the food cooking on each station, the delivery bag,
+the dish signs over the stations with pictures rendered from our own food) are built (see "As built" at the end). The
+3D scene under the flag is all ours but for two code-built effects (the confetti, the lamps' glow); the interface art is
+today's ("What is still not ours", under "As built").
 Today's look is Kenney and KayKit kit models at three scales, flat canvas floors, a sun that sits behind the camera
 and painted interface art on top: it reads as an asset-kit prototype. The toy look replaces it with one hand-made
 miniature: a 1950s family diner built like a soft vinyl toy set, with our own models, surfaces, light and shader.
@@ -21,8 +22,8 @@ Without `?look=toy` the game must stay exactly as it is today (same pixels, same
 ### 1. Palette (locked)
 
 Six colours, each in three values, plus two neutrals. Nothing outside this table reaches the screen through the
-world (the food keeps its own colours until its turn; the people add a small palette of their own: skin and hair
-tones and six clothing colours, see "The people as built").
+world (the people add a small palette of their own: skin and hair tones and six clothing colours, see "The people as
+built"; the food one of eleven food colours, see "The food as built"; Victor's truck its two rival colours).
 
 | Colour | light | base | dark | Used for |
 |---|---|---|---|---|
@@ -244,6 +245,20 @@ In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY`
   the floor), `puff` (no card, origin at its middle), `scaffold_post` (2.56 m, SCAF.h + its cap), `scaffold_tube` (1 m
   along x, no card, stretched by the game). Victor's colours (the rival palette, below) are allowed on `food_truck` only, the
   people's skin and hair on the tour van's guests only.
+- The seventh set, the food (`assets/models/meals.glb`, built by `tools/blender/food.py`, which imports the other kits'
+  code the same way; kit key `meals`, the file named apart from today's `kit-food.glb`), at today's places and sizes
+  (world.js `plated`, `syncPass`, `syncDirty`, `syncBags`, `carry`, the stations). `dish_<id>` for every dish on the menu
+  (burger, hotdog, doner, pizza, noodle, fish, sushi, icecream) and `dish_dirty` (the plate left behind): stand on a top,
+  origin at the middle of the foot, a card; within 0.31 x 0.31 m (the waiter's mittens are 0.316 m apart, plates sit
+  0.24 m out from a table's middle and 0.35 m apart on the pass) and 0.23 m tall; elongated dishes (the hot dog, the
+  sushi board) run along x; extras `carry` (glTF): where the dish's origin goes from the people's hold point (people.glb
+  rig extras `hold`) when it is carried, `[0, -0.11, 0.075]`: its foot at the mittens' bottom, clear of the carrier's
+  belly, coat, bow tie and neckerchief. `bag`: the delivery bag, on a top with a card, its `carry` `[0, -0.11, 0.06]`.
+  `prep_<id>`: what stands on the dish's station (the food cooking): origin at the station's own (`station_<id>`), placed
+  with it unturned, no card, its occlusion baked against the station (food.py `Prep`). `dish_sign`: the dish sign that
+  stands at a station's `post` (origin at the post's foot, on the top), no card; extras `face` (the picture's middle over
+  the origin, glTF), `face_r`, `face_yaw`, `face_tilt` (a +z-facing disc turned by Euler 'YXZ' (-tilt, yaw, 0) lies on
+  the sign's face). The food's palette (`FOOD` in food.py) is allowed in this kit only.
 - Under each model a contact-shadow card: a second primitive or child mesh with a material named `toy_shadow`,
   flat on the floor at y = 0.012, `COLOR_0.rgb` white and `COLOR_0.a` the shadow strength (0 at the rim, at most 0.5
   under the model), baked from the model's own occlusion of the floor. A card is a fan of about 50 triangles: its
@@ -348,10 +363,11 @@ scratch folder named in each task.
   decorated shelf, the fourth crate, the pot counter and two wall cabinets at 3; both fridges decorated at 4 (5 as
   4). The back row never moves or pops, so it is merged into one mesh per material (the body, the cards), once per
   level and cached: two draws for all of it. The stations stay separate (they pop in when built): `station_<dish>`
-  with the food kit's props on it at the model's `top` and the dish's picture post at `post`. The courier bay's
-  counter is the kit's `counter`, its shelf the kit's `shelf`, hung as in the kitchen (board at 1.32 m). The dish
-  pictures share one plane and one material per dish (today's code makes new ones at every rebuild of the kitchen,
-  which is every upgrade bought in it).
+  with its food (`prep_<dish>`) and its dish sign at `post`, from our food kit (below, "the food"); if the food kit
+  didn't load, today's food kit's props at the model's `top` and today's picture post at `post` (their pictures sharing
+  one plane and one material per dish: today's code makes new ones at every rebuild of the kitchen, which is every
+  upgrade bought in it). The courier bay's counter is the kit's `counter`, its shelf the kit's `shelf`, hung as in the
+  kitchen (board at 1.32 m).
 - Entrance and cashier: the front kit replaces everything today's `FURNISH.entrance` and `FURNISH.cashier` place, at
   every level and item count, at today's places and footprints (if the kit fails to load, today's pieces are used; the
   floor plan and the sim are untouched). Entrance: a booth bench where each of today's sofas stands (`bench:N`, popping
@@ -453,6 +469,22 @@ scratch folder named in each task.
   ends. The confetti of a finished room: the palette's mustard, cherry_lt, leaf, mint_lt and milk in the toy material
   (one material a colour, not one a piece). The see-through ghost where the next station can go: the kitchen kit's
   plain `counter` (today's a box). The slab under each room's floor (never seen) is left out.
+- The food (the kit `meals`, loaded with the other kits; if it fails, today's food is used; today's food kit is fetched
+  only then, or when a kit whose rooms would fall back on today's pieces with food in them didn't load: the back rooms',
+  the front's, the kitchen's, the garage's). Every dish, the dirty plate and the bag is an anchor, an empty Object3D put
+  where today's `plated()` group went: on a table top (at `H.table`, its foot on the top: today's floated 5 mm), on the
+  pass (0.77 m), on the bay's counter (0.63 m), in someone's hands (the hold point plus the kit's `carry`: a little lower
+  and further out than today's plates, clear of the belly and the chin). Each frame (`mealsTick`, after everyone has
+  moved) the anchors on show are written into one InstancedMesh per kind of food (its body in `toyKit()`; its card in
+  `toyShadow()` for the anchors resting on something, none for those carried), made twice as large when a kind outgrows
+  it: all the food in the building is two draws a kind on show (three on medium, the bodies cast shadows), whatever the
+  number of plates. The bags on the counter stand 0.34 m apart, three a row in two rows, within its 1.25 m (today's
+  overhung its end). A dirty plate is turned with its cup to the table's outer side (clear of the condiments), a little
+  more or less by the seat. A station, its food (`prep_<dish>`) and its sign (`dish_sign` at the station's `post`) are
+  merged once per dish into one mesh per material (two draws a station: the body, the card; today's food and post were
+  two to six meshes more and the picture), and the sign's picture lies on a disc over its cream face:
+  `assets/toylook/sign-<dish>.webp` (our own dish, rendered), fetched with the kit, in a glossy toy material of its own per
+  dish (the enamel's sheen; lit like the rest, by the kitchen's lamps at night).
 - Characters (and today's motors) carry a `toyBlob()` (ours r 0.3 m); our motors have their baked card. A character's blob is hidden while they sit on a kit chair
   or a kit bench (the dining hall's, the entrance's, the terrace's, the owner's desk chair). Today's room-glow planes and
   lamp pools are hidden: the lamps light the rooms themselves.
@@ -800,6 +832,88 @@ end; a point counts as inside when the nearest face looks away from it and an od
 open windscreen in front of the helmet does not). `tools/blender/diner_render.py --kit garage` renders the cells with the
 vehicles turned as the game turns them (the motors' fronts to +x as parked in the bay, the truck and the van to -x).
 
+### The food as built (`tools/blender/food_build.sh` rebuilds, checks and renders it and renders the dish pictures, about 5 minutes)
+
+Chunky toy food in big simple shapes and strong colours. Each kind of dish has a vessel of its own, so the kinds read
+apart where a plate is a few pixels wide: the burger, the dürüm (the doner) and the dirty plate on a round milk plate
+(a foot, a thick rolled rim), the hot dog on an oval one, the pizza on a chrome tray, the noodles in a mint bowl, fish &
+chips in a cherry diner basket lined with checked paper, the sushi on a pale wooden geta, the ice cream in a chrome coupe
+on a milk saucer. The food stands proud of its plate (a tall burger with the cheese's corners hanging out, the dürüm's
+heaped open end, the bowl's nori sheet and chopsticks, the sundae's cream, cherry and wafer, the fillets' tails): from
+this camera the height and the silhouette tell a burger from a pizza more than the colours do. 19 models, 6.0k triangles
+(and 0.4k in cards), 92 KB.
+
+The food's colours (food.py `FOOD`; the kit check allows them in this kit only), one value each (the shader does the
+light and the shade), in the toy look's soft, saturated tone:
+
+| | | | |
+|---|---|---|---|
+| `bun` `#e0974c` a toasted bun, the crust, the cone | `bun_lt` `#f3c98b` crumb, tortilla, raw dough, the wafer | `patty` `#6b3b29` a grilled patty | `lettuce` `#86c447` lettuce, scallions, wasabi |
+| `sausage` `#c55a3b` the hot dog's | `fries` `#f6cd5c` fries, the lemon | `batter` `#e9a94a` the fish's batter | `noodle` `#f2d98f` noodles |
+| `salmon` `#f58a63` salmon | `berry` `#f39cb4` a strawberry scoop, pickled ginger | `kraft` `#c9985f` the bag, the dürüm's sleeve | |
+
+It takes the locked palette's too: cherry and cherry_lt (ketchup, sauce, tomato, the bag's band, the basket), cherry_dk
+(pepperoni, the dirty plate's smear), mustard (cheese, mustard, the yolk), leaf (basil), milk and cream (plates, rice, egg
+white, vanilla, whipped cream, the takeaway box), wood (doner meat, the geta's feet), wood_lt (the broth), wood_dk
+(chocolate, the wok's handle), ink (nori), mint (the bowl, a mint scoop), chrome (the tray, the coupe, the wok, the sign's
+post).
+
+| model | what | size x, y, z (m) | triangles + card |
+|---|---|---|---|
+| `dish_burger` | a glazed bun, lettuce, tomato, a cheese slice with its corners hanging, a thick patty | 0.29, 0.16, 0.29 | 354 + 40 |
+| `dish_hotdog` | a split bun, a glossy sausage poking out at both ends, a mustard zigzag; an oval plate | 0.29, 0.09, 0.20 | 384 + 40 |
+| `dish_doner` | a dürüm lying across the plate, its open end (meat, lettuce, tomato) to the camera, the back half in a kraft sleeve with a cherry band; a heap of salad, two tomato wedges, a dollop of yoghurt | 0.29, 0.12, 0.29 | 345 + 40 |
+| `dish_pizza` | a golden crust, red sauce showing at its edge, cheese, six pepperoni, basil; a chrome tray | 0.29, 0.04, 0.29 | 344 + 40 |
+| `dish_noodle` | a mint bowl, broth, a heap of noodles with two strands over it, half an egg, a nori sheet, scallions, cherry chopsticks across the rim | 0.30, 0.15, 0.25 | 391 + 40 |
+| `dish_fish` | a cherry basket, checked paper up at the back corners, a heap of chunky fries, two battered fillets with tails, a lemon wedge | 0.29, 0.09, 0.21 | 360 + 40 |
+| `dish_sushi` | a pale geta (long along x) on two feet: three maki (salmon, cucumber), two salmon nigiri, wasabi, ginger | 0.29, 0.08, 0.16 | 395 + 40 |
+| `dish_icecream` | a chrome coupe on a milk saucer: strawberry, vanilla and chocolate scoops, cream, a cherry, a wafer | 0.19, 0.22, 0.20 | 406 + 40 |
+| `dish_dirty` | the plate left behind: a smear of ketchup, a crust, crumbs, a crumpled napkin; a soda cup with a mint straw | 0.29, 0.14, 0.29 | 323 + 40 |
+| `bag` | kraft paper, its top folded over, Ferdi's cherry band round it, a cream badge with a cherry F | 0.23, 0.17, 0.15 | 268 + 40 |
+| `prep_burger` | three patties on the griddle (one with its cheese melting), a bun's two halves toasting | on the griddle | 236 |
+| `prep_hotdog` | four sausages in the grooves between the rollers | on the rollers | 224 |
+| `prep_doner` | a dürüm being wrapped on a sheet of kraft paper, right of the cone | on the top | 100 |
+| `prep_pizza` | a raw pizza on the peel: pale dough, red sauce, white cheese, pepperoni | on the peel | 198 |
+| `prep_noodle` | the wok in its ring, tossing noodles, peppers and greens; a milk takeaway box with a cherry band and a wire handle | on the burner | 358 |
+| `prep_fish` | fries piled in the left basket, a fillet in the right; fish and fries draining on the tray | on the fryer | 341 |
+| `prep_sushi` | a board with a long roll, three cut maki, a block of salmon, two nigiri; a knife | on the lacquer | 394 |
+| `prep_icecream` | three cones in a chrome stand (strawberry, mint, chocolate), two stacks of cups, a scoop | on the shelf | 349 |
+| `dish_sign` | a cherry enamel disc (0.48 m) with a cream face on a chrome post with a foot, a mustard knob; turned 45 degrees to the camera and leaning back 14 degrees, its middle 1.15 m over the station's top | 0.36, 1.44, 0.36 | 268 |
+
+Today's food, for comparison (Kenney's food kit, one draw a piece): a plated dish was the plate (140 triangles) and the
+dish (burger 294, hot dog 272, sandwich 176, pizza 1208, bowl 210, fish 233, three maki 168, sundae 316): 316 to 1348,
+two to four draws; the dirty plate 828 triangles in five draws (three sphere crumbs of 192 each); the bag 46; the food
+on the stations 148 (ice cream) to 1208 (pizza), 3.6k for all eight, and a post and a picture plane each. Ours: a dish
+323 to 406 (+ a 40-triangle card when it rests on something), the food on all eight stations 2.2k and the eight signs
+2.1k.
+
+The dish pictures. `food.py --fine 3` builds the dishes and the bag again with three times the sides on every round part
+(the same code: the game's kit is FINE 1), `diner_render.py --kit meals --pictures` renders them with one camera for all
+(orthographic, 45 degrees round from the front right, 36 degrees down, framed on the plate's size so they keep their
+sizes) and the kit sheets' light and runtime-like material, on a transparent film, and `food_post.py` makes of each
+render, with an outline that follows the edge's colour darkened towards the lilac ink (icons_post.py's way, its helpers
+imported): `assets/toylook/sign-<dish>.webp` (256 px: the dish cropped to its silhouette on the sign's cream enamel,
+within the disc's inscribed circle; 6 to 8 KB each), the icons `icon-<dish>.webp` and `icon-bag.webp` (512 px, transparent,
+the dish with its soft shadow, the same margin and outline for all; 25 to 36 KB each, not wired into the interface yet)
+and `food.json` (the manifest: the files, their sizes, the camera, and for each icon the interface pictures it could
+replace: `assets/story/dish-<dish>.webp`, which ui.js's `DICON` shows in the order and cooking bubbles, the kitchen's
+station items, the new-dish note and the cook-offs' dish chips and flying plates; `assets/ui4/cook/burger.webp`, the cook
+game's finished burger; `assets/ui4/items/bag.webp`, the bay's bags item). The renders are the same pixels on every run
+(EEVEE on this machine; only the PNGs' metadata differ), so the pictures rebuild byte for byte.
+
+`tools/blender/diner_check.py --kit meals` checks the contract (the food's colours allowed), every dish within 0.31 x
+0.31 m and 0.23 m tall with its `carry`, the bag within 0.26 x 0.18 x 0.2 m (the motors' boxes are 0.4 m and more inside);
+each station's food against its station (kitchen.glb): within its footprint, nothing sunk into it more than 6 mm (0 to 2
+mm: the patties on the griddle), every part within 1.2 cm of the station or of the food it lies on or against, clear of
+the sign's post; the sign's disc clear of every station and its food; carried, every dish and the bag at the people's
+hold point plus its `carry` against a waiter, a cook, a courier and the owner (people.glb's parts posed in
+`holding-both`, every head): nothing of it inside the carrier (a point counts as inside when the nearest face looks away
+from it and at least five of the six axis directions cross the people's shells an odd number of times: the parts are
+open at the neck and the sleeves; pushed 12 cm back into the belly, every dish fails), its rim within the mittens (1 to
+7 cm inside them); on a table 0.24 m out, in front of a seated guest, nothing of it inside the guest (11 to 16 cm clear).
+`tools/blender/diner_render.py --kit meals` renders the cells (the dishes on the dining table, the bag on the kitchen's
+counter, each station's food on its station, the sign on the grill).
+
 ### What is still not ours under the flag
 
 An inventory of every mesh in the main scene under `?look=toy`, by where its geometry comes from (every kit's nodes, every
@@ -808,16 +922,18 @@ the bags, the truck coming and parked, the van, the critic, the star, the inspec
 and over a new game stepped up item by item (the ruins, their clearing, every level of every room, dirty tables, tips,
 plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
 
-- The food (its own later step, "food props and dish pictures"): the food kit's dishes plated on the tables and carried
-  by the waiters (`plated`: a plate and the dish), the food on the kitchen's stations and on the pass, the dirty plates
-  left on tables (the food kit's plate and cup, three crumbs as sphere primitives), the delivery bags on the bay's shelf
-  and in a courier's hands (the food kit's `bag`).
-- The kitchen's dish pictures: a cylinder post and a picture plane (MeshBasic, the dish's painted picture) per station.
 - Effects that stay code-built, in the toy material and the palette: the confetti of a finished room (box primitives) and
   the glow discs round the lamps at night (MeshBasic, additive, as before).
-- Nothing else: the vehicles, the mailbox, the tips, the scaffolding and its tape, the dust puffs and the next
-  station's ghost are ours; the room slab under each floor (a primitive never seen) is gone. The inventory run again on
-  the finished work finds exactly the food, the dish pictures and these effects.
+- Nothing else in the 3D scene: since the food kit (2026-12-04) the dishes plated, carried, on the pass and left on the
+  tables, the food on the stations, the bags and the dish signs are ours (the signs' pictures are discs in a toy material
+  with our own rendered dish on them, `assets/toylook/sign-<dish>.webp`), as are the vehicles, the mailbox, the tips, the
+  scaffolding and its tape, the dust puffs and the next station's ghost; the room slab under each floor (a primitive never
+  seen) is gone. The inventory run again on the finished work (`food/tools/inv-food-*.js` in the look-dev folder: also
+  every station of a kitchen at level 5, a full hall eating every dish, plates on the pass, dirty tables, bags, waiters,
+  cooks and couriers carrying, a new game stepped through every dish's unlock) finds exactly these two effects.
+- The interface (HTML over the scene) is today's: its pictures are painted (the faces, the dish pictures in the order and
+  cooking bubbles and the kitchen's items, the mini games' and the cook-offs' pictures, the item icons). The food kit's
+  icons (`assets/toylook/icon-*.webp`, listed in `food.json` with what each could replace) are ready for that step.
 
 ### Checks to repeat after every step
 
@@ -856,6 +972,31 @@ plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
   (low 9 and 2.8k against 2 and 4.2k: more triangles than today's while it is on screen), the van 10 and 4.2k against 3
   and 4.5k, the mailbox 11 and 0.3k against 3 and 1.2k. Shader programs unchanged (13 in the full view; the motors use
   the people's skinned kit program).
+- After the food: today's look against main, 0 pixels in the full view, the dining hall, the kitchen, the bay and the low
+  tier (one shot at a time, `wire/freeze.js`). Without the flag none of the food kit's files is requested (meals.glb, the
+  sign pictures, food.json); with it, today's food kit (kit-food.glb) isn't either while every kit loads, and with
+  meals.glb blocked today's food comes back (and kit-food.glb is fetched) with nothing in the console.
+  `tools/blender/food_build.sh` passes and rebuilds byte for byte (the kit, the sign pictures, the icons and food.json);
+  the other kits' files are unchanged. Cost, toy look before the food against after (8 s after the setup, the people in;
+  they vary by a couple of thousand triangles: compare the groups): the standard full view (the kitchen at level 3, five
+  stations, no plates out) medium 432 draws and 286.2k triangles against 403 and 284.6k, low 288 and 151.9k against 274
+  and 151.0k; the kitchen alone 50 draws and 34.4k against 24 and 34.5k (low 31 and 17.7k against 18 and 17.8k): a
+  station is two draws (body and card, its food and sign merged in) and its picture, against today's two to six food
+  meshes, the post and the picture, at about the same triangles. 11 shader programs against 13 (medium; low 18 against
+  22). A full hall (the kitchen at level 5 with all eight stations, 30 guests eating every dish, 10 dirty plates, 8 plates
+  on the pass, 6 bags, 13 people carrying: food/tools/s-cost.js): medium 979 draws and 516.7k triangles against 689 and
+  507.5k, the plates, dirty plates and bags alone (the `dyn` group) 258 draws and 48.6k against 48 and 42.6k (30 of
+  those 48 the food: a body, a card and the shadow pass for each of the ten kinds; the rest the tips), the kitchen 86
+  and 42.5k against 36 and 43.7k; low 569 and 254.6k against 438 and 246.2k (`dyn` 132 and 24.4k against 30 and 16.8k).
+  14 programs in both (the kit material and the card instanced). The instanced meshes are culled by kind: if one plate
+  of a kind is on screen, all of that kind are drawn. Memory over seven rounds of 90 s of the live game (the kitchen at
+  level 5, the app and three couriers: about 70 guests served, 70 tables cleared and 10 to 17 orders delivered a round;
+  food/tools/s-mem.js, which also unblocks the line the shot's setup leaves blocked): the geometries level off at 210
+  (before the food, under the flag, they grew by about 110 a round, 298 to 960: today's dirty plates make three new
+  sphere geometries each), the heap 38.2 to 41.6 MB (before: 40.3 to 47.2), the programs at 16; the textures rise as
+  before the food (244 to 335 against 247 to 323: a bone texture per pooled person; the food's own are the eight sign
+  pictures, loaded once). The cook game, the scrub game and the cook-offs' city (a branch's dish chips) open under the
+  flag with nothing in the console.
 - Cost in the full view (the standard state: the bay at level 0), toy against today's look. Medium tier: 385 draw
   calls against 1075, 228.5k triangles against 145k, 12 shader programs. Low tier: 257 against 606, 125.7k against 72k.
   (The people in the shot vary from run to run by a few draws and up to 2k triangles: compare the groups.)
@@ -924,16 +1065,16 @@ plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
   left alone. Under the flag none of them is made any more (the kitchen's dish pictures, the office's portrait, the
   terrace's parasols and string lights, the bay's sign are our own or made once, and the ruins' junk is the kit's).
 - Kitchen: the back counters keep today's 1.26 m depth, so the cherry tops are large red areas (the target's counters
-  are shallower); the stations' bodies hide behind the pass and only their tops tell them apart; the food on them,
-  the dish pictures and their posts are still today's (the food kit's wooden boards read orange); the ice-cream bar
+  are shallower); the stations' bodies hide behind the pass and only their tops tell them apart (with their food and
+  signs they now read apart from the hall); the ice-cream bar
   has no glass (the kit material is opaque, a glass lid would hide the tubs); the wall cabinets' light strip and the
   doner's and pizza oven's glow barely show at night.
 - The kitchen goes up to level 5 in the game (`MAXLV`); its furniture at 5 is level 4's.
 - Entrance and cashier: the menu board hangs where today's does, on the wall facing the terrace, whose face the camera
   never sees (today's board was never visible either); the left wall over the benches would show it. The cashier's
   plant stands behind the dining hall's wall from this camera (as today's). The queue's posts have six sides (their
-  feet read as hexagons close up). The cakes in the case are our own (the food kit's cost a thousand triangles each);
-  the rest of the food waits for its turn. The routes into the cashier cross the counter's end and the cake case (as
+  feet read as hexagons close up). The cakes in the case are the front kit's (today's food kit's cost a thousand
+  triangles each), not the food kit's. The routes into the cashier cross the counter's end and the cake case (as
   they cross today's counter and floating glass box: the floor plan is unchanged), and those into the line cross
   between the posts, so there is no rope. At levels 1 and 2 the rooms cost more triangles than today's (see the
   checks). Customers stand about in the entrance in the standard screenshot: the shot's setup empties the guests but
@@ -964,6 +1105,23 @@ plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
   at night the bulbs are clearly lit. The glow discs round the lamps at night are the one thing outside the toy material
   (MeshBasic, additive, as today's lamp spheres), hidden by day.
 - A ruin's junk costs about three draws a piece, as today's pieces did (a ruin is a passing state).
+- The food: a plate is 0.3 m across, so 9 to 21 device pixels on a phone zoomed in and about 4 in the phone's default
+  view (30 m high on 390 px) or 6 in the desktop's full view: there the kinds are told apart only by their colour and
+  bulk (a brown-gold dome, a red-dotted disc, a mint bowl, a cherry basket, a pale board, a tall coupe); the hot dog and
+  the dürüm (both long and tan, lying on a milk plate) are the closest pair, and the dürüm reads as "a wrap" rather than
+  as döner (the spit on its station says döner). From the dining close-up (8 m view) down every dish reads as itself.
+  The game shows a dish whole while it is eaten and takes it away when the guest gets up (as today: no half-eaten
+  state). The dirty plate is one model whatever was eaten (the sim keeps no dish for a dirty seat): a sushi or pizza
+  guest leaves a round plate too. A waiter clears a table without carrying the plates off (the sim's clearing carries
+  nothing, as today). A carried dish rides 7.5 cm further out and 11 cm lower than the hold point, so its back half lies
+  between the mittens' fronts and its rim 1 to 7 cm inside them: held, not gripped (the arms have no elbows). A bag
+  vanishes when its courier mounts (the rider is the motor's; the motors' boxes are closed). The dish signs' pictures
+  read from about an 8 m view down; in the full view a sign is a cream disc with a cherry rim. The signs face the camera
+  (45 degrees round, leaning back 14): a turned camera would see them edge-on. The pictures for the signs and the icons
+  are rendered from the kit built with three times the sides (food.py --fine 3), so they are rounder than the game's
+  low-poly dishes. The fillets on the fryer's tray read as fish only from close up (a tail); the cheese on the grill's
+  patty is a small fan that shows its facets. The food on the stations is part of the station's merged mesh: it can't
+  change while it cooks (a patty doesn't brown, the pizza doesn't go in the oven).
 - The vehicles: the courier's legs stick straight out at the seat's height and his hands reach only 0.23 m forward (the
   people's `drive`, a vinyl toy's joints), so every motor puts its leg shield right in front of his soles and its grips
   close behind the shield: a step-through toy scooter, with a short reach and a tall shield, rather than a real one. The
@@ -983,7 +1141,8 @@ plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
 ### Roll-out order
 
 Done: the people (2026-12-04); the vehicles (the couriers' motors, Victor's food truck, the tour van) with the mailbox by
-the door, the tips, the scaffolding, the dust puffs (2026-12-04). Remaining: the food props and the dish pictures (what is
-plated, carried and on the stations, the dishes left on tables, the delivery bags; the kitchen's dish pictures and their
-posts); the interface art (the faces, the mini games' and the cook-offs' pictures, which show people painted, not
-modelled).
+the door, the tips, the scaffolding, the dust puffs (2026-12-04); the food (every dish plated, carried, on the pass and
+left on the tables, the food on the stations, the delivery bag, the dish signs with pictures rendered from our food;
+2026-12-04). Remaining: the interface art (the faces, the dish pictures in the bubbles and the menus, the mini games' and
+the cook-offs' pictures, the item icons, which show people and food painted, not modelled; the food kit's icons are made
+for it, not wired).

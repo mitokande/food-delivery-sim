@@ -25,6 +25,12 @@ their alpha.
   world.js lays them out.
   --kit garage (assets/models/garage.glb): the vehicles turned as the game drives and parks them (the motors' fronts to
   +x as in the bay, the truck and the van to -x as in the street), the rest as they stand, on the pavement's cream.
+  --kit meals (assets/models/meals.glb): the dishes, the dirty plate and the bag on a table top, each station's food on its
+  station (the kitchen kit's), the sign on the grill's post; --sets renders DIR/hall.png (two tables of plates and the
+  pass) and DIR/hall2.png (the eight stations with their food and signs).  --pictures DIR renders the dish pictures raw
+  (DIR/pic-<name>.png, 768 px, transparent, one camera for all: 45 degrees round from the front right, 36 degrees down,
+  framed on each dish's own bounding sphere so they share a scale; tools/blender/food_post.py makes the sign pictures
+  and the icons of them).
   --kit outside (assets/models/outside.glb): the surroundings' pieces on the pavement's cream; --sets renders DIR/hall.png
   (the pavement and the street in front of the terrace), DIR/hall2.png (the seven neighbours round a stub of the
   building) and DIR/hall3.png (the courier bay at level 0 with its junk, as world.js ruins() lays it out).
@@ -44,6 +50,7 @@ ONLY = [s for s in (_arg('--only', '') or '').split(',') if s]
 RES = int(_arg('--res', '420'))
 SAMPLES = int(_arg('--samples', '16'))
 SETS = '--sets' in argv
+PICS = _arg('--pictures')     # (meals: the dish pictures, raw, into this folder)
 KITNAME = _arg('--kit', 'diner')
 AO = '--ao' in argv        # debug: show the baked occlusion (COLOR_0.a) alone, unlit
 TRUE_PXM = 45.0
@@ -55,6 +62,10 @@ sc = bpy.context.scene
 bpy.ops.import_scene.gltf(filepath=GLB)
 if KITNAME == 'rooms' and SETS:     # (the pieces of the other kits these rooms reuse)
     for kit in ('diner', 'kitchen', 'front'):
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets', 'models', f'{kit}.glb'))
+OWN = {o.name for o in bpy.data.objects if o.parent is None and o.type == 'MESH'}     # (the kit's own models)
+if KITNAME == 'meals':    # (the food stands on the dining kit's tables and the kitchen kit's stations)
+    for kit in ('diner', 'kitchen', 'rooms'):
         bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets', 'models', f'{kit}.glb'))
 roots = {o.name: o for o in bpy.data.objects if o.parent is None and o.type == 'MESH'}
 for o in roots.values():
@@ -396,6 +407,20 @@ def staged(name):
         if name == 'scaffold_tube':
             o.location = (0, 0, 1.1)
         bpy.context.view_layer.update()     # (the turn in its matrix before the camera is fitted round it)
+    if KITNAME == 'meals':       # (a dish on a table top, the bag on a counter, the station's food on its station)
+        if name.startswith('prep_'):
+            extra.append(copy('station_' + name[5:]))
+        elif name == 'dish_sign':
+            st = roots['station_burger']
+            px, py, pz = st['post']
+            o.location = (px, -pz, py)
+            extra += [copy('station_burger'), copy('prep_burger')]
+        elif name == 'bag':
+            o.location = (0, 0, 0.63)
+            extra.append(copy('counter', 0, 0.3))
+        else:
+            o.location = (0, 0, 0.55)
+            extra.append(copy('table_round', 0.24))
     if KITNAME == 'outside' and name == 'junk_tape':         # (across a door, as the game hangs it)
         o.location, o.rotation_euler = (0, 0, 0.94), (0.0, -0.15, 0.0)
         if name in ('safe', 'armchair', 'low_table'):
@@ -405,8 +430,31 @@ def staged(name):
 for o in roots.values():
     o.hide_render = True
 
-if not SETS:
-    names = [n for n in roots if not ONLY or n in ONLY]
+if PICS:
+    # the dish pictures: each dish alone on a transparent film, the same camera and light for all; a dish's frame is
+    # its bounding sphere's (one size: the plate's 0.3 m), so the dishes keep their sizes to each other
+    os.makedirs(PICS, exist_ok=True)
+    floor.hide_render = True
+    sc.render.film_transparent = True
+    el, yaw = math.radians(36), math.pi / 4
+    pv = V(gltf(math.sin(yaw) * math.cos(el), math.sin(el), math.cos(yaw) * math.cos(el)))
+    for name in [n for n in sorted(OWN) if n.startswith('dish_') and n not in ('dish_sign', 'dish_dirty') or n == 'bag']:
+        if ONLY and name not in ONLY:
+            continue
+        o = roots[name]
+        o.hide_render = False
+        pts = corners([o])
+        mid = (V((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))) + V((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))) / 2
+        cam.location = mid + pv * 30
+        cam.rotation_euler = (-pv).to_track_quat('-Z', 'Y').to_euler()
+        cam_d.ortho_scale = 0.42
+        cam_d.shift_x = cam_d.shift_y = 0.0
+        bpy.context.view_layer.update()
+        render(os.path.join(PICS, f'pic-{name}.png'), 768)
+        o.hide_render = True
+        print('PIC', name)
+elif not SETS:
+    names = [n for n in roots if (not ONLY or n in ONLY) and n in OWN]
     for name in names:
         o, extra = staged(name)
         o.hide_render = False
