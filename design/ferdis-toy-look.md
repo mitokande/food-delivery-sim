@@ -3,8 +3,10 @@
 The art direction for Ferdi's (`idle4.html`), tried next to today's look behind `?look=toy`.
 Status (2026-12-04): the light, the material, the walls, every floor, the furniture of every room inside the building
 (the dining hall, the kitchen, the entrance, the cashier, the office, the staff room, the terrace and the courier bay),
-the junk and the bare floor of a room in ruins and the surroundings (the neighbouring buildings, the street, the alley,
-the far side of the street and the car park beyond the alley) are built (see "As built" at the end). The characters and their vehicles, the food and the interface art still come from today's kits.
+the junk and the bare floor of a room in ruins, the surroundings (the neighbouring buildings, the street, the alley,
+the far side of the street and the car park beyond the alley) and the people (every guest, every member of staff, the
+owner, the builder, the managers and the guests of note) are built (see "As built" at the end). The vehicles (the
+couriers' motors, Victor's truck, the tour van), the mailbox, the food and the interface art still come from today's kits.
 Today's look is Kenney and KayKit kit models at three scales, flat canvas floors, a sun that sits behind the camera
 and painted interface art on top: it reads as an asset-kit prototype. The toy look replaces it with one hand-made
 miniature: a 1950s family diner built like a soft vinyl toy set, with our own models, surfaces, light and shader.
@@ -16,7 +18,8 @@ Without `?look=toy` the game must stay exactly as it is today (same pixels, same
 ### 1. Palette (locked)
 
 Six colours, each in three values, plus two neutrals. Nothing outside this table reaches the screen through the
-world (characters and food keep their own colours until their turn).
+world (the food keeps its own colours until its turn; the people add a small palette of their own: skin and hair
+tones and six clothing colours, see "The people as built").
 
 | Colour | light | base | dark | Used for |
 |---|---|---|---|---|
@@ -84,7 +87,8 @@ Shadows and occlusion are never grey or black: they shift towards lilac (`#8d86c
 
 - three.js 0.186.1 from the CDN through the import map in `idle4.html`. No build step, no new dependencies.
 - Units are metres. The building is 28 × 23 m (`js/idle4/plan.js`). Dining hall: x 7 to 21, z 8 to 17.
-- Characters are 1.6 m tall chibi figures. Table tops are at 0.55 m, seat tops at 0.27 m, counters at 0.7 m.
+- Characters are chibi figures 1.34 m tall (today's Kenney figures with their hair; world.js's comment says 1.6 m);
+  ours are 1.36 m. Table tops are at 0.55 m, seat tops at 0.27 m, counters at 0.7 m.
   A chair stands 0.72 m from its table's centre. Inner walls are 1.5 m high and 0.3 m thick, back and left outer
   walls 2.7 m, front and right outer walls 0.55 m (cut low so that the rooms show).
 - Orthographic camera; the view is 24 to 30 m high by default and zooms in to 12 m. A phone shows 30 to 70 device
@@ -221,6 +225,38 @@ In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY`
   flat on the floor at y = 0.012, `COLOR_0.rgb` white and `COLOR_0.a` the shadow strength (0 at the rim, at most 0.5
   under the model), baked from the model's own occlusion of the floor. A card is a fan of about 50 triangles: its
   softness comes from the vertex strengths (the card shader eases them out), not from its triangle count.
+
+### The people (`assets/models/people.glb`, built by `tools/blender/people.py`; `js/idle4/people.js`)
+
+- A kit of parts on one rig, not a model per person: heads with their sculpted hair (`head_<style>`), bodies
+  (`torso_<cut>`), sleeves with the mitten hands (`arms_short`, `arms_long`, `arms_shirt`), legs with the shoes
+  (`legs_long`, `legs_shorts`, `legs_bare`), hats (`hat_<kind>`), glasses and facial hair (`face_<kind>`), and what is
+  worn or held (`acc_<kind>`). One top-level node per part, named as the part, no transform, one mesh of one primitive in
+  material `toy`, no card (the game puts a `toyBlob()` under every person). Metres at the game's scale, front +Z, modelled
+  in the rig's rest pose (the arms straight out to the sides, as the clips expect) round the figure's origin on the floor
+  between its feet.
+- Vertex data as the kits' (`COLOR_0` rgb the part's default colour, a the baked occlusion; `TEXCOORD_0.x` the material
+  id, `.y` 0.5), plus `TEXCOORD_1` = ((slot + 0.5) / 16, (bone + 0.5) / 16) in glTF's v: the colour slot a face takes
+  from the person (0 `fixed` keeps the baked colour: eyes, mouth, soles, buttons, the clipboard, the hammer; 1 `skin`,
+  2 `hair`, 3 `top`, 4 `top2`, 5 `bottom`, 6 `shoes`, 7 `accent`, 8 `hat`, 9 `hat2`, 10 `blush`) and the one joint the
+  vertex follows (weight 1: rigid vinyl-toy parts, nothing stretches). Faces with different ids, slots or bones never
+  share vertices. The occlusion is baked with the figure standing in its idle pose (the arms down) against a base figure,
+  so the arms shade the body's sides and the head the shoulders whatever a person wears.
+- The node `rig`: the skeleton as plain nodes, with the bone names and the hierarchy of Kenney's mini characters (root >
+  leg-left, leg-right, torso > arm-left, arm-right, head), rest rotations identity, the joints at this figure's places
+  (hips 0.33 m up, 0.095 m out; shoulders 0.555 m, 0.185 m out; the neck 0.60 m). Its extras: `palette` (the locked
+  palette and the people's, sRGB hex), `slots`, `bones`, `hold` (where a carried thing sits in `holding-both`), `seat`,
+  `hat_hair` (the hair style a head takes under a hat, people.py `HAT_HAIR`).
+- The clips the game plays, Kenney's (CC0) at their own lengths (the views are timed for them), adjusted by the build:
+  `idle`, `walk`, `sit`, `drive`, `holding-both`, `interact-right`, `attack-melee-right` (below).
+- `people.js` (a dynamic import, with the kits): a person is a look, a key (`g:<n>` a guest, `<role>:<face>` a member of
+  staff, `courier:<face>:<motor>`, `you`, `you:chef`, `builder`, `mgr:<room>`, `vip:<kind>`) for its parts and a palette
+  name per slot. A look is merged once into one skinned geometry and cached (looks wearing the same parts share every
+  buffer but their colours); each person gets its own bones (one Skeleton, the rest's inverse bind matrices shared), an
+  AnimationMixer and one SkinnedMesh in `toyKit()`. Its face is makeChar()'s (`{ obj, mixer, actions, play, head }`) plus
+  `toy`, `dress(look)`, `holdIn` and `holdAt` (where a carried thing goes), `dispose()`. The derived clips `walk-hold`
+  (the walk's legs, the holding arms) and `sit-eat` (seated, the working arm) are made there, as assets.js and world.js
+  make them for today's characters.
 
 ### Baked surfaces (`assets/toylook/`, built by `tools/toylook/`)
 
@@ -364,9 +400,22 @@ scratch folder named in each task.
   soft disc facing the camera (it never turns), added on top (MeshBasic, additive, not tone mapped), faded in with the
   night and hidden by day: one mesh per group of lamps (three draws at night, none by day). The alley's lamp also lights
   the ground (a pool in the lamp field).
-- Characters and motors carry a `toyBlob()`. A character's blob is hidden while they sit on a kit chair or a kit bench
-  (the dining hall's, the entrance's, the terrace's, the owner's desk chair). Today's room-glow planes and lamp pools are
-  hidden: the lamps light the rooms themselves.
+- The people (`people.js` and the kit `people`, loaded with the other kits; if either fails, today's characters are
+  used): every guest, member of staff, manager, guest of note and the builder is ours, and so is the courier on the
+  motor (makeBike is asked for no rider; ours sits on the motor's `seat` at x 1.1, as vehicle.js seats today's, playing
+  `drive`). Looks instead of character ids: a guest by `c.ch % 32`, a member of staff by today's `(s.id * 5 + 2) % 12`
+  (their face) and their role, a courier's helmet by the motor's slot, the managers and the guests of note by name.
+  Their marks (hats, glasses, ties, bow ties, the clipboard, the hammer) are part of them, not meshes added on
+  (`ROLE_LOOK`, `VIP_LOOK` and the managers' tie are today's only). The owner's chef's hat when he cooks swaps his look
+  (`dress`). Everyone is pooled by look and reused when they come back (today only the guests were); a pooled person's
+  hands are emptied. A carried plate or bag sits on the torso between the mittens, so it sways with them. While a
+  person walks, the walk's pace follows the speed the sim moves them at (0.6 to 3.5 times its own: the clip covers
+  1.5 m/s, the guests' pace), so the steps keep up with the floor. Culled off screen (a fixed bounding sphere: today's
+  characters are never culled). Seated, in the desk chair, on the benches and the terrace's chairs as today (SIT, the
+  kit seats' `kitSeat` hiding the blob).
+- Characters and motors carry a `toyBlob()` (ours r 0.3 m). A character's blob is hidden while they sit on a kit chair
+  or a kit bench (the dining hall's, the entrance's, the terrace's, the owner's desk chair). Today's room-glow planes and
+  lamp pools are hidden: the lamps light the rooms themselves.
 
 ### The kit as built (`tools/blender/diner_build.sh` rebuilds and checks it, about 3 minutes)
 
@@ -579,6 +628,88 @@ dumpster, the dash, the planks, the crate, the boxes, the heap, the weeds and th
 neighbours round a stub of the building with the car park beyond the alley, and the courier bay at level 0 with its junk
 as `ruins()` lays it out.
 
+### The people as built (`tools/blender/people_build.sh` rebuilds and checks them, under a minute)
+
+The figure is a soft vinyl toy built to the target painting's people: a large rounded head (a superellipsoid 0.68 m
+wide, 0.71 m tall, 0.60 m deep: squarish in plan, fuller at the cheeks) with its hair sculpted on (a ledge at the
+hairline, the hair 2 to 8 cm proud), a simple face (two glossy ink eyes, a little nose, a smile, cheeks in the skin's
+blush, ears where the hair leaves them), a bean of a body (0.38 m across), short arms ending in mitten hands, short sturdy
+legs in big round clogs with a sole band. 1.36 m to the top of the hair (today's figures 1.34 m), the head bottom at
+0.60 m. Matte clay skin and hair (slicked hair glossy), cloth clothes (the velvety rim), glossy eyes, shoes, helmets
+and hard hats, chrome on the clipboard's clip and the hammer's head. The heads, hats and glasses are modelled at 0.63 m
+and grown about the neck (`HEAD_GROW`): the heads are what this camera sees of people, and at this size they read on a
+phone.
+
+Rig and clips: Kenney's bone names and hierarchy and Kenney's clips, so the game's code plays them as before; the
+joints at this figure's places; every part rigid on its bone. The build takes Kenney's clips (character-male-a.glb, the
+same in all twelve) at their lengths, translations doubled into metres, and adjusts the arms and the sitting:
+
+| clip | length | this figure's |
+|---|---|---|
+| `idle` | 1.333 s | the arms hang 22° nearer the body (67° below the horizontal, Kenney's 45°) |
+| `walk` | 0.667 s | the same; the legs swing ±50° as Kenney's, which covers 1.5 m/s with these 0.33 m legs |
+| `sit` | 0.167 s | the legs straight out at 85° (Kenney's 75° dipped them into the seat's front), the hips 0.29 m down: on a chair at the game's y (0.27 + SIT.y) the bottom rests 1.5 cm over the seat, nothing dips into it |
+| `drive` | 0.167 s | as `sit`; the hands forward to the handlebars (28° out, 22° down) |
+| `holding-both` | 0.167 s | both arms forward (12° out, 16° down): the mittens either side of the hold point (0, 0.53, 0.23), under the chin |
+| `interact-right` | 0.667 s | the hanging arm as `idle`; the working arm untouched where it reaches forward (the droop weighted by how far it hangs) |
+| `attack-melee-right` | 0.417 s | as `interact-right` (the builder's hammering) |
+
+The cast (people.js): 32 guest looks (`c.ch` picks one: today's 12), each a hair style, a cut and colours: 15 hair
+styles (bald, crop, short, side part with a quiff, slicked, bob, curly, wavy with long hair, a balding horseshoe, pulled
+back, long, bun, ponytail, two buns, a braid), all five skin tones, six hair colours (black 5 of the 32, brown 9, chestnut
+5, ginger 4, blond 3, grey 6: from above the hair is most of what shows), ten cuts (tee, jacket over a shirt, waistcoat,
+uniform coat, dress, skirt, dungarees, a striped top, hoodie, chef's whites), short or long sleeves, trousers, shorts or
+bare legs, glasses, a beard or a moustache on some. The staff: each role a uniform over one of twelve faces (today's
+`(s.id * 5 + 2) % 12`): the cook in whites with cherry buttons and a cherry neckerchief under a toque; the waiter in a
+cherry waistcoat over a milk shirt, an ink bow tie and a milk half apron; the cashier in a mint cap with a milk brim and a
+mint tee; the courier in a cherry hoodie with a mustard satchel and a glossy helmet in the motor's colour (cherry,
+denim, mustard, mint_dk, plum: today's helmets in the palette), worn on foot too. Under a hat a style that would poke
+through becomes a flatter one (`hat_hair`: a bun, two buns or a braid pulled back, curls and a quiff short, wavy long, a
+ponytail pulled back under a helmet). The owner (`you`) is the face on the office button (you.webp): brown curls, a milk
+tee, denim dungarees with wooden straps; when he cooks, the toque with the cherry band (today's mark) over short hair. The
+builder: a mustard hard hat, a tangerine hi-vis waistcoat over denim, a beard and a hammer. The managers as their
+portraits (assets/ui4/faces): Rosa a cherry dress and black waves, Marco slicked hair, a moustache, an ink waistcoat and
+bow tie, Aiko a black bob under a toque in whites, Mr. Patel balding and grey with glasses and a moustache in a brown
+cardigan, Lou a chestnut ponytail and a navy and milk striped top, Greta a blond braid, a leaf polo and a clipboard, Dex a
+backwards cap, a headset and a tangerine hoodie. The guests of note keep today's marks: the critic a bowler with a
+cherry band, a monocle, a moustache, an ink suit and tie; the star sunglasses, long blond hair and a plum dress; the
+inspector a navy peaked cap with a brass badge, a navy coat, a moustache and a clipboard. Tour van passengers are guests.
+
+The people's palette (people.py `PPL`, written to the rig's extras; the locked palette's colours are used for clothes too):
+
+| | | | | | |
+|---|---|---|---|---|---|
+| skin | `skin_1` `#f8dac2` | `skin_2` `#efbf98` | `skin_3` `#d79f70` | `skin_4` `#a9704a` | `skin_5` `#6f4932` |
+| blush (per skin) | `#f2a7a0` | `#ec9a86` | `#d9826a` | `#a85c48` | `#7c4536` |
+| hair | `hair_ink` `#332e37` | `hair_brown` `#5b3b29` | `hair_chestnut` `#8c522f` | `hair_ginger` `#cf6b34` | `hair_blond` `#e6bd6c`, `hair_grey` `#bcb6b0` |
+| clothes | `denim` `#5677a6` | `navy` `#3e4b6f` | `plum` `#8b68a8` | `sky` `#8dbad9` | `tangerine` `#ea8a3d`, `rose` `#e696a5` |
+
+The kit: 51 parts, 166.8 KB (Draco), the rig, seven clips.
+
+| parts | triangles |
+|---|---|
+| heads (15 styles; with their buns, ponytail, braid or long back) | 294 (bald) to 454 |
+| torsos (tee, jacket, vest, coat, dress, skirt, overalls, stripes, hoodie, chef) | 168 to 240 |
+| arms (short sleeves, long, shirt sleeves), with the mittens | 154, 210 |
+| legs (trousers, shorts, bare), with the shoes | 128 |
+| hats (cap, cap worn backwards, peaked cap, toque, hard hat, helmet, bowler) | 100 to 134 |
+| glasses, sunglasses, monocle, moustache, beard | 12 to 48 |
+| bow tie, neckerchief, tie, apron, satchel, clipboard, hammer, headset | 16 to 96 |
+
+A person costs one draw call (two on medium with the shadow pass) and their blob, against today's two skinned meshes,
+the blob and their hat's two or three meshes (3.8 meshes a head). Triangles per look: the guests 792 to 1032 (894 on
+average), waiters 879, cooks 981, cashiers 997, couriers 1075 (helmet and satchel; at most 1122), the managers and the
+guests of note 852 to 1052; today's figure is 723, a cook with today's toque about 1100. One more shader program (the kit
+material skinned). `tools/blender/people_check.py` checks the parts against the contract (nodes, one primitive,
+attributes, Draco, budgets, material ids, one slot and one bone per face, each part on the bones it may use, fixed
+colours in the palettes, the occlusion's range), the rig (names, hierarchy, joints, no rest rotations, extras), the clips
+(their names and Kenney's lengths, the targets, unit quaternions, the sitting's drop and legs), and the figure posed: a
+guest stands on the floor, 1.36 m tall, within 0.37 m of its middle with its arms down and its triangle budget; sitting
+(`sit` at the chair's and the desk chair's y) the bottom rests on the seat and nothing dips into it; in `holding-both`
+the mittens are either side of the hold point; every hat clears the hair it is worn over (its crown above the hair's top,
+no hair vertex outside its shell between its corners: a ray from the head's middle) and no peak hides the eyes from
+the camera.
+
 ### Checks to repeat after every step
 
 - Today's look is unchanged: the old look in the worktree against `git archive origin/main`, people and plates
@@ -586,10 +717,27 @@ as `ruins()` lays it out.
   room, terrace, bay at levels 0 and 3, every room at its top level, night, low tier, phone; since the surroundings' kit
   also the street, the alley and the four back rooms in ruins with their junk). Run the shots one at a
   time: a single stray pixel can differ between two runs of the same checkout, so compare main against main first.
-  Without the flag none of the toy look's files is requested (`performance` resource entries).
+  Without the flag none of the toy look's files is requested (`performance` resource entries). After the people: full
+  view, dining hall, kitchen, street and low tier 0 pixels; without the flag neither people.js nor people.glb is
+  requested, with it not one of today's character files is.
+- The people: `tools/blender/people_build.sh` (the build and `people_check.py`) passes and rebuilds byte-identically.
+  Hiring, staff leaving (the sim has no firing or shifts: removed from `G.staff` by hand), guests arriving and leaving,
+  every guest of note and the tour van, the managers, the builder, the owner cooking, couriers riding out, and the mini
+  games (they show people as pictures) run under the flag with nothing in the console. Memory with people coming and
+  going (seven rounds of 90 s, about 1,300 guests through, staff hired and leaving, the events, couriers on their motors):
+  the geometries level off at 223 to 224, the textures at 245 and the heap at about 41.7 MB (today's toy look over the
+  same: 211, 429 and 46.9 MB).
 - Cost in the full view (the standard state: the bay at level 0), toy against today's look. Medium tier: 385 draw
   calls against 1075, 228.5k triangles against 145k, 12 shader programs. Low tier: 257 against 606, 125.7k against 72k.
-  (The people in the shot vary from run to run by a few draws and up to 2k triangles: compare the groups.) The
+  (The people in the shot vary from run to run by a few draws and up to 2k triangles: compare the groups.)
+  These hold no people: today's characters are fetched after the measure (makeChar is asynchronous), ours are made at
+  once, so with the people it reads 466 draws and 283.1k triangles (medium). Like for like, 8 s after the setup with the
+  standard state's 34 people in both: medium 466 draws and 283.1k triangles against 581 and 283.2k with today's
+  characters (the people alone 85 and 56.2k against 200 and 56.2k), low 306 and 149.6k against 373 and 153.4k (51 and
+  24.8k against 118 and 28.6k); the phone (390 x 844) medium 403 and 262.1k against 517 and 271.0k, low 243 and 128.7k
+  against 308 and 140.1k. A head: 952 triangles with its blob against 859, 1.97 meshes against 3.79; ours are culled off
+  screen (today's never are), which gives back the few more triangles a head. 13 shader programs (the kit material
+  skinned). The
   surroundings alone (the ground, the street, the neighbours, the street furniture, the alley, the car park): 18 draws
   and 24.2k triangles (medium; the near side's furniture and trees are in the shadow pass, the neighbours and the car park
   are not) against today's 97 and 1.6k; low 17 and 16.6k against 74 and 1.1k: the neighbours are 7.4k of it, the four
@@ -623,8 +771,20 @@ as `ruins()` lays it out.
 
 ### Open points
 
-- Seated diners hide most of a chair: the chibi figures are large next to the furniture. The chair tiers tell
-  apart by colour and back height, but mostly on empty chairs. To settle when the characters get their turn.
+- Seated diners and chairs: our people are narrower than today's (a 0.68 m head and a 0.38 m body against today's 0.9 m
+  head) and sit with their legs straight out under the table, so most of a chair's back and seat shows round a diner;
+  people and furniture are now at one scale. A chair turned away from the camera still hides behind its sitter's head.
+- The people: the rig has hips, shoulders and a neck but no knees or elbows (a vinyl toy's joints): seated legs stick
+  straight out, the arms reach forward stiffly to work, and a hand cannot rest on a counter above the shoulder (the
+  kitchen's and the cashier's tops are at 0.62 to 0.7 m, the shoulders at 0.555 m; behind the counter it does not show).
+  A skirt, a dress and the waiter's apron are rigid on the body: when a leg swings forward or sits, it comes out through
+  their front. The hats have ten sides to the heads' sixteen, so they sit 6 to 10 cm off the skin (chunky, toy-like); a
+  hat over hair that would poke through swaps the style (`hat_hair`). Faces at the full view are two-pixel eyes; the
+  heads are 16-sided, so their outline shows a few facets zoomed right in. Staff faster than 5 m/s (every upgrade bought)
+  outrun the walk's pace (capped at 3.5 times) and slide a little. People still overlap each other where the sim sends two
+  along the same route at once, and some routes pass a table's edge or a lamp post: the floor plan's, as today. The
+  courier wears his helmet on foot too. The owner follows his portrait on the office button (you.webp), not today's
+  blue-capped figure (Kenney's male-c); Uncle Ferdi himself appears only in pictures.
 - The pendant lamps still read as lollipops from this camera, and their shades are a loud yellow by day.
 - Ink floor tiles read slightly navy, and contact shading barely shows on them. Chrome is pale on its key side.
 - At night, mint outside the lamps' reach shifts to teal-blue.
@@ -680,5 +840,6 @@ as `ruins()` lays it out.
 
 ### Roll-out order
 
-The characters and their vehicles (the couriers' motors, the food truck, the tour van), with the mailbox by the door; the
-food and the kitchen's dish pictures; the interface art.
+Done: the people (2026-12-04). Remaining: the vehicles (the couriers' motors, Victor's food truck, the tour van), with
+the mailbox by the door; the food (what is plated, carried and on the stations) and the kitchen's dish pictures; the
+interface art (the faces, the mini games' and the cook-offs' pictures, which show people painted, not modelled).

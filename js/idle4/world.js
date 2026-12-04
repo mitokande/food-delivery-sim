@@ -17,6 +17,7 @@ import * as S from './sim.js';
 import * as P from './plan.js';
 import { TOY, toyMat, toyMaterial, toyKit, toyify, toyShadow, toyBlob, toyRig, toyTick, toyLamps } from './toy.js';
 let buildToyWalls = null; // (toywalls.js: loaded only under ?look=toy, with the kits)
+let people = null; // (people.js: our own people, loaded only under ?look=toy, with the kits)
 
 const YAW = Math.PI / 4, ELEV = 0.76; // (looking from the front right, 44° down)
 const CH = 2.0; // character scale (Kenney mini characters, 0.8 tall → 1.6 m)
@@ -294,10 +295,14 @@ function wallSegments() {
 export async function createWorld(game, markerEl) {
   const G = () => game.G;
   await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), loadKit('cars'),
-    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadKit('rooms'), TOY && loadKit('outside'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; })]); // (toy look: our own dining-hall, kitchen, front-of-house, back rooms' and surroundings' kits, the baked floors, the walls)
+    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadKit('rooms'), TOY && loadKit('outside'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; }),
+    TOY && loadKit('people'), TOY && import('./people.js').then((m) => { people = m; })]); // (toy look: our own dining-hall, kitchen, front-of-house, back rooms' and surroundings' kits, the baked floors, the walls, the people)
   // (toy look) the office, the staff room, the terrace and the bay: our own kit and the other kits' pieces they reuse,
   // all of them loaded; else today's furniture there
   const backKit = TOY && ['rooms', 'diner', 'kitchen', 'front'].every(hasKit);
+  // (toy look) our own people (people.js): everyone in the scene is put together from the people kit; it didn't load:
+  // today's characters
+  const toyPpl = TOY && !!people?.peopleReady();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#9cc3d3');
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 300);
@@ -1291,6 +1296,11 @@ export async function createWorld(game, markerEl) {
   function getChar(id, cb, reuse = true) {
     const free = reuse && pool.get(id);
     if (free?.length) { const c = free.pop(); c.obj.visible = true; actors.add(c.obj); cb(c); return; }
+    if (toyPpl) { // (toy look: one of ours, `id` a look of people.js, made on the spot at the game's scale)
+      const c = people.makePerson(id); c.id = id; c.reuse = reuse;
+      c.blob = toyBlob(0.3, 0.42); c.blob.renderOrder = -1; c.obj.add(c.blob);
+      actors.add(c.obj); cb(c); return;
+    }
     makeChar(id).then((c) => {
       if (TOY) toyify(c.obj);
       c.obj.scale.setScalar(CH); c.id = id; c.reuse = reuse;
@@ -1303,7 +1313,8 @@ export async function createWorld(game, markerEl) {
   function freeChar(c) {
     if (!c) return;
     c.obj.removeFromParent(); c.obj.visible = false;
-    if (!c.reuse) return;
+    if (c.held) { c.held.removeFromParent(); c.held = null; } // (toy look: pooled staff too, so their hands are emptied)
+    if (!c.reuse) { c.dispose?.(); return; } // (toy look: its skeleton's bone texture)
     if (!pool.has(c.id)) pool.set(c.id, []);
     c.cur = null;
     pool.get(c.id).push(c);
@@ -1338,11 +1349,16 @@ export async function createWorld(game, markerEl) {
     v.y = y;
     if (!v.c) return;
     const o = v.c.obj;
+    if (v.c.toy && dt > 0 && (anim === 'walk' || anim === 'walk-hold')) { // (toy look: the steps keep pace with the walk: no sliding)
+      const sp = Math.hypot(v.x - o.position.x, v.z - o.position.z) / dt;
+      if (sp < 9) v.pace = (v.pace ?? 1) + (Math.min(3.5, Math.max(0.6, sp / 1.5)) - (v.pace ?? 1)) * Math.min(1, dt * 8);
+    }
     o.position.set(v.x, v.y, v.z);
-    if (v.c.blob) { v.c.blob.visible = !v.kitSeat; v.c.blob.position.y = (0.012 - v.y) / CH; } // (none on a kit chair: it has its own)
+    if (v.c.blob) { v.c.blob.visible = !v.kitSeat; v.c.blob.position.y = (0.012 - v.y) / (v.c.toy ? 1 : CH); } // (none on a kit chair: it has its own)
     let dh = ry - o.rotation.y; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     o.rotation.y += dh * Math.min(1, dt * 12 || 1);
     if (v.c.cur !== anim) { v.c.play(anim, 0.18); v.c.cur = anim; }
+    if (v.c.toy && v.pace && v.c.actions[anim]) v.c.actions[anim].timeScale = anim === 'walk' || anim === 'walk-hold' ? v.pace : 1;
     v.c.mixer.update(dt);
   }
   function bubble(v, html, cls, y = 2.1) {
@@ -1357,7 +1373,9 @@ export async function createWorld(game, markerEl) {
     if (v.carry) { v.carry.removeFromParent(); v.carry = null; }
     v.carryKey = key;
     if (!dish || !v.c) return;
-    const p = dish === 'bag' ? food('bag', 0.42) : plated(dish); p.scale.multiplyScalar(1 / CH); p.position.set(0, 0.5, 0.2); v.c.obj.add(p); v.carry = p;
+    const p = dish === 'bag' ? food('bag', 0.42) : plated(dish);
+    if (v.c.toy) { v.c.holdIn.add(p); p.position.set(...v.c.holdAt); v.carry = v.c.held = p; return; } // (toy look: between the mittens, on the torso: it sways with them)
+    p.scale.multiplyScalar(1 / CH); p.position.set(0, 0.5, 0.2); v.c.obj.add(p); v.carry = p;
   }
   const DICON = (id) => `<img class="ic" src="${ART('dish-' + id)}" alt="">`;
 
@@ -1365,7 +1383,8 @@ export async function createWorld(game, markerEl) {
     const g = G(), live = new Set();
     for (const c of g.cust) {
       const key = 'c' + c.id; live.add(key);
-      const v = c.vip ? view(key, VIP_LOOK[c.vip][0], VIP_LOOK[c.vip][1]) : view(key, CHARS[c.ch % CHARS.length]);
+      const v = toyPpl ? view(key, c.vip ? 'vip:' + c.vip : 'g:' + (c.ch % people.GUESTS)) // (toy look: ours, their marks part of them)
+        : c.vip ? view(key, VIP_LOOK[c.vip][0], VIP_LOOK[c.vip][1]) : view(key, CHARS[c.ch % CHARS.length]);
       let x, z, ry, anim = 'idle', y = 0, spotId = null;
       if (c.st === 'go') {
         placeOnRoute(c.a, c.b, c.t0, c.dur, tmp); [x, z, ry] = tmp; anim = 'walk';
@@ -1426,8 +1445,8 @@ export async function createWorld(game, markerEl) {
     const g = G(), live = new Set();
     for (const s of g.staff) {
       const key = 's' + s.id; live.add(key);
-      const charId = s.role === 'you' ? YOU_CHAR : CHARS[(s.id * 5 + 2) % CHARS.length];
-      const v = view(key, charId, ROLE_LOOK[s.role]);
+      const charId = toyPpl ? people.staffLook(s.role, (s.id * 5 + 2) % 12, s.k % P.MOTORS) : s.role === 'you' ? YOU_CHAR : CHARS[(s.id * 5 + 2) % CHARS.length];
+      const v = view(key, charId, toyPpl ? null : ROLE_LOOK[s.role]);
       let x, z, ry, anim = 'idle', y = 0;
       if (s.st === 'go') { placeOnRoute(s.a, s.b, s.t0, s.dur, tmp); [x, z, ry] = tmp; anim = s.carry ? 'walk-hold' : 'walk'; }
       else {
@@ -1440,6 +1459,7 @@ export async function createWorld(game, markerEl) {
       if (backKit) v.kitSeat = y > 0 && s.at === 'office'; // (toy look: the owner in the kit's desk chair, which has its own card)
       setPose(v, x, z, ry, anim, y, dt, snap);
       if (v.hat) v.hat.visible = S.youCook(g);
+      if (v.c?.toy && s.role === 'you') v.c.dress(S.youCook(g) ? 'you:chef' : 'you'); // (toy look: the chef's hat)
       if (v.c) v.c.obj.visible = !(s.role === 'courier' && s.st === 'work' && s.anim === 'ride'); // (out on the motor: see syncBikes)
       carry(v, s.carry);
       // a ring over a cook at work
@@ -1452,7 +1472,7 @@ export async function createWorld(game, markerEl) {
     const b = g.build;
     if (b) {
       const R = P.ROOMS[b.room]; live.add('builder');
-      const v = view('builder', 'male-e', ROLE_LOOK.builder);
+      const v = toyPpl ? view('builder', 'builder') : view('builder', 'male-e', ROLE_LOOK.builder);
       const t = g.t * 0.25;
       setPose(v, (R.x0 + R.x1) / 2 + Math.sin(t) * 1.2, (R.z0 + R.z1) / 2 + 0.6, Math.PI * 0.25, 'attack-melee-right', 0, dt, !v.placed);
       dust(dt, R);
@@ -1701,13 +1721,18 @@ export async function createWorld(game, markerEl) {
       if (s.role !== 'courier') continue;
       live.add(s.id);
       let w = bikes.get(s.id);
-      if (w && w.tier !== tier && !(s.st === 'work' && s.anim === 'ride')) { w.b?.root.removeFromParent(); bikes.delete(s.id); w = null; }
+      if (w && w.tier !== tier && !(s.st === 'work' && s.anim === 'ride')) { w.b?.root.removeFromParent(); w.rider?.dispose(); bikes.delete(s.id); w = null; }
       if (!w) {
         const k = s.k % P.MOTORS;
         w = { b: null, tier, k, path: ridePath(k) }; bikes.set(s.id, w);
-        makeBike(tier, { char: CHARS[(s.id * 5 + 2) % CHARS.length], helmet: HELMETS[k], rider: true }).then((b) => {
+        makeBike(tier, { char: CHARS[(s.id * 5 + 2) % CHARS.length], helmet: HELMETS[k], rider: !toyPpl }).then((b) => {
           if (bikes.get(s.id) !== w) return;
           if (TOY) { toyify(b.root); const bl = toyBlob(0.5 / 0.9, 0.4); bl.scale.z = 1.7; bl.renderOrder = -1; b.root.add(bl); } // (a soft contact shadow, along the motor)
+          if (toyPpl) { // (toy look: our courier on the seat, as vehicle.js seats today's rider: x 1.1, `drive`)
+            const r = people.makePerson(people.staffLook('courier', (s.id * 5 + 2) % 12, k)); r.obj.scale.setScalar(1.1);
+            if (b.seat) { r.obj.position.copy(b.seat.position); b.seat.parent.add(r.obj); } else { r.obj.position.set(0, 0.5, -0.1); b.model.add(r.obj); }
+            r.play('drive', 0); w.rider = r;
+          }
           b.root.scale.setScalar(0.9); scene.add(b.root); w.b = b;
         }).catch(() => {});
       }
@@ -1728,9 +1753,10 @@ export async function createWorld(game, markerEl) {
       }
       b.root.visible = show; b.root.position.set(x, 0, z); b.root.rotation.y = ry;
       if (b.rider) b.rider.obj.visible = riding;
+      if (w.rider) { w.rider.obj.visible = riding; if (riding && show) w.rider.mixer.update(dt); }
       if (show) b.update(dt, speed, 0);
     }
-    for (const [id, w] of bikes) if (!live.has(id)) { w.b?.root.removeFromParent(); bikes.delete(id); }
+    for (const [id, w] of bikes) if (!live.has(id)) { w.b?.root.removeFromParent(); w.rider?.dispose(); bikes.delete(id); }
   }
   // bags waiting on the shelf in the bay
   const bagViews = [];
@@ -1761,7 +1787,8 @@ export async function createWorld(game, markerEl) {
       const M_ = S.MANAGERS[room], sp = P.MGR_SPOT[room];
       let v = mgrViews.get(room);
       if (!v) {
-        v = view('m' + room, M_.char, (vv, c) => { const tie = new THREE.Mesh(boxGeo(0.07, 0.2, 0.03), M('#c4302b')); tie.scale.setScalar(1 / CH); tie.position.set(0, 0.3, 0.115); c.obj.add(tie); });
+        v = toyPpl ? view('m' + room, 'mgr:' + room) // (toy look: as their portraits)
+          : view('m' + room, M_.char, (vv, c) => { const tie = new THREE.Mesh(boxGeo(0.07, 0.2, 0.03), M('#c4302b')); tie.scale.setScalar(1 / CH); tie.position.set(0, 0.3, 0.115); c.obj.add(tie); });
         v.tag = markers.add({ x: sp.x, y: 2.75, z: sp.z, cls: 'mk viptag', html: `<span class="vt mgr">${M_.name}</span>` }); v.tag.el.style.pointerEvents = 'none';
         mgrViews.set(room, v);
       }

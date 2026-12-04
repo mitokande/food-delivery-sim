@@ -19,6 +19,8 @@ const PACKED = {
   // the neighbours, the street, the alley and the ruins' junk, outside.py)
   diner: 'assets/models/diner.glb', kitchen: 'assets/models/kitchen.glb', front: 'assets/models/front.glb',
   rooms: 'assets/models/rooms.glb', outside: 'assets/models/outside.glb',
+  // (... and its people: the parts, the rig and the clips, tools/blender/people.py; js/idle4/people.js)
+  people: 'assets/models/people.glb',
 };
 const RAW = {
   roads: 'kenney_city-kit-roads', commercial: 'kenney_city-kit-commercial_2.1', suburban: 'kenney_city-kit-suburban_20',
@@ -46,6 +48,7 @@ export async function loadKit(kit, names = []) {
   if (PACKED[kit]) { stats.total++; try { packed = await loader.loadAsync(PACKED[kit]); } catch (e) { packed = null; } tick(); }
   if (packed) {
     for (const c of [...packed.scene.children]) map.set(c.name, c);
+    map.clips = packed.animations; // (a kit with a rig: its clips, kitClips)
   } else if (RAW[kit]) {
     stats.total += names.length;
     await Promise.all(names.map(async (n) => {
@@ -61,6 +64,7 @@ export async function loadKit(kit, names = []) {
 }
 export const hasKit = (kit) => !!kits[kit] && kits[kit].size > 0;
 export const getNode = (kit, name) => kits[kit]?.get(name) || null;
+export const kitClips = (kit) => kits[kit]?.clips || null;
 
 // Flatten a piece into [{geometry, material}] with transforms baked relative to its root.
 export function pieceParts(kit, name) {
