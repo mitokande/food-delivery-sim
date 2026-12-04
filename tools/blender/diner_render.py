@@ -18,6 +18,11 @@ their alpha.
   --kit front (assets/models/front.glb): the cream terrazzo of the entrance and the cashier; a register on a counter
   module, the cakes and the dome on the cake case, the menu board on a wall stub; --sets renders DIR/hall.png as the
   cashier and the entrance at their top levels, laid out as world.js lays them out.
+  --kit rooms (assets/models/rooms.glb): the back rooms' pieces; the mug and the parasol on the wooden table, the coffee
+  machine on a counter, the string lights between two posts, the frame and the sign on wall stubs; --sets (which also
+  imports the dining, kitchen and front kits, whose pieces these rooms reuse) renders DIR/hall.png (the office),
+  DIR/hall2.png (the staff room and the courier bay) and DIR/hall3.png (the terrace) at their top levels, laid out as
+  world.js lays them out.
 """
 import bpy, math, os, sys
 from mathutils import Vector, Matrix
@@ -43,6 +48,9 @@ V = Vector
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 bpy.ops.import_scene.gltf(filepath=GLB)
+if KITNAME == 'rooms' and SETS:     # (the pieces of the other kits these rooms reuse)
+    for kit in ('diner', 'kitchen', 'front'):
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets', 'models', f'{kit}.glb'))
 roots = {o.name: o for o in bpy.data.objects if o.parent is None and o.type == 'MESH'}
 for o in roots.values():
     o.rotation_mode = 'XYZ'      # (the importer leaves quaternions; the staging below turns by euler angles)
@@ -203,7 +211,7 @@ fn, fl_ = fm.node_tree.nodes, fm.node_tree.links
 ck = fn.new('ShaderNodeTexChecker')
 ck.inputs['Scale'].default_value = 80.0 if KITNAME == 'kitchen' else 40.0
 ck.inputs['Color1'].default_value = lin('#f3e6cf')
-ck.inputs['Color2'].default_value = lin({'kitchen': '#fbf6ea', 'front': '#fbf3e2'}.get(KITNAME, '#4a4856'))
+ck.inputs['Color2'].default_value = lin({'kitchen': '#fbf6ea', 'front': '#fbf3e2', 'rooms': '#fbf3e2'}.get(KITNAME, '#4a4856'))
 tco = fn.new('ShaderNodeTexCoord')
 fl_.new(tco.outputs['UV'], ck.inputs['Vector'])
 fl_.new(ck.outputs['Color'], fn['Principled BSDF'].inputs['Base Color'])
@@ -218,6 +226,8 @@ floor.data.materials.append(fm)
 floor.location = (0.5, 0.5, 0)        # tile corners off the origin so a model sits across tiles
 if KITNAME == 'front' and SETS:
     floor.location = (0.0, -12.0, 0)   # (under the cashier and the entrance: game z 8 to 23)
+if KITNAME == 'rooms' and SETS:
+    floor.location = (14.0, -12.0, 0)
 
 # chibi stand-in (1.6 m, big head), seated or standing
 def chibi(x, y, rz, seated=True):
@@ -344,6 +354,32 @@ def staged(name):
                 extra.append(copy('cake_birthday', 0, 0, roots['cake_case'].get('plate', 0.71)))
         if name == 'cake_case':
             o.rotation_euler = (0, 0, math.pi / 2)
+    if KITNAME == 'rooms':
+        if name in ('portrait_frame', 'delivery_sign'):     # on a stub of a wall along y, facing +x
+            o.location = (0, 0, 1.6)
+            o.rotation_euler = (0, 0, math.pi / 2)
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.15, 0, 1.35))
+            w = bpy.context.active_object
+            w.scale = (0.3, 3.0 if name == 'delivery_sign' else 1.8, 2.7)
+            w.data.materials.append(mk_mat('wall', '#f3e6cf'))
+            extra.append(w)
+        if name in ('mug', 'parasol', 'parasol_3'):         # on the wooden table
+            o.location = (0, 0, 0.55)
+            extra.append(copy('table_wood'))
+        if name == 'coffee_machine':                         # on a counter (a stand-in for the kitchen kit's)
+            o.location = (0, 0, 0.63)
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.05, 0.315))
+            c = bpy.context.active_object
+            c.scale = (1.25, 1.2, 0.63)
+            c.data.materials.append(mk_mat('counter', '#f3e6cf'))
+            extra.append(c)
+        if name == 'string_lights':                          # between two posts
+            o.location = (0, 0, roots['light_post'].get('hook', 2.62) - o.get('hook', -0.02))
+            extra += [copy('light_post', -8.0), copy('light_post', 8.0)]
+        if name.startswith('chair_bistro'):
+            o.rotation_euler = (0, 0, math.pi / 2)          # (facing +x, as the left chair of a table)
+        if name in ('safe', 'armchair', 'low_table'):
+            o.rotation_euler = (0, 0, math.pi / 2)          # (as the game turns them: their fronts to +x)
     return o, extra
 
 for o in roots.values():
@@ -435,6 +471,104 @@ elif KITNAME == 'front':
     render(os.path.join(OUTD, 'hall.png'), 1000, 760)
     render(os.path.join(OUTD, 'hall-true.png'), round(16.0 * TRUE_PXM), round(16.0 * TRUE_PXM * 0.76))
     print('HALL')
+elif KITNAME == 'rooms':
+    # the office (level 5), the staff room and the courier bay (level 5, twelve lockers, two coffee machines), the
+    # terrace (level 4, nine tables, the top chairs), as world.js lays them out (game x, z -> Blender x, -z; game ry ->
+    # Blender rz); walls as stubs
+    H2 = math.pi / 2
+    def at(name, x, z, y=0.0, ry=0.0):
+        return copy(name, x, -z, y, ry)
+    def wall_at(name, x, y, z0, ry, face):       # on a wall: its back on the wall's face (face: the face's game z or x)
+        o = at(name, x, z0, y, ry)
+        return o
+    def stub(loc, dims, col='#f3e6cf'):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+        w = bpy.context.active_object
+        w.scale = dims
+        w.data.materials.append(mk_mat('wall', col))
+    def rendered(nm, tgt, scale):
+        aim(tgt, scale)
+        render(os.path.join(OUTD, f'{nm}.png'), 1000, 760)
+        render(os.path.join(OUTD, f'{nm}-true.png'), round(scale * TRUE_PXM), round(scale * TRUE_PXM * 0.76))
+        print('HALL', nm)
+    made = set(bpy.data.objects)
+    # ---- the office
+    at('rug_oval_5', 3.2, 3.4, 0.001)
+    at('office_desk', 3.2, 3.45)
+    at('desk_chair', 3.2, 2.05)
+    chibi(3.2, -2.15, math.pi, seated=True).location.z += 0.2
+    at('bookcase_full', 5.5, 0.47)
+    at('portrait_frame', 2.4, 0.153, 1.85 - roots['portrait_frame'].get('frame', 0.0))
+    at('safe', 0.6, 6.8, 0, H2)
+    at('floor_lamp', 0.65, 0.75)
+    at('plant_pot', 6.3, 7.3)
+    at('armchair', 1.0, 4.6, 0, H2)
+    at('low_table', 1.05, 3.3, 0, H2)
+    at('tv_console', 6.5, 2.6, 0, -H2)
+    for loc, dims in (((3.5, 0.0, 1.35), (7.3, 0.3, 2.7)), ((0.0, -4.0, 1.35), (0.3, 8.3, 2.7)), ((7.0, -4.0, 0.75), (0.3, 8.3, 1.5))):
+        stub(loc, dims)
+    rendered('hall', (3.3, -3.4, 0.4), 9.5)
+    for o in set(bpy.data.objects) - made:
+        if o.type == 'MESH' and o.name not in roots:
+            bpy.data.objects.remove(o, do_unlink=True)
+    # ---- the staff room and the bay
+    for k in range(9):
+        at('locker_3', 21.35, 12.25 + k * 0.52, 0, H2)
+    for k in range(3):
+        at('locker_3', 23.55 - k * 0.52, 8.35, 0, 0.0)
+    at('table_wood', 25.0, 13.4)
+    for (dx, dz, ry) in ((-0.75, 0, H2), (0.75, 0, -H2), (0, 0.75, math.pi)):
+        at('chair_bistro', 25.0 + dx, 13.4 + dz, 0, ry)
+    at('mug', 25.2, 13.3, 0.55)
+    at('counter', 26.6, 8.78)
+    at('coffee_machine', 26.4, 8.55, 0.63)
+    at('coffee_machine', 27.0, 8.55, 0.63)
+    at('coat_rack_uniforms', 27.4, 12.0)
+    at('bench_cushions', 27.25, 15.4, 0, -H2)
+    at('rug_staff', 25.2, 15.4, 0.001)
+    at('tv_cabinet', 24.0, 16.5, 0, math.pi)
+    at('plant_pot', 27.4, 16.5)
+    at('picture_large', 25.55, 8.153, 1.2, 0.0)
+    chibi(22.25, -12.77, -H2, seated=False)
+    at('counter', 22.7, 0.78)
+    at('shelf', 22.7, 0.153, 1.32 - roots['shelf'].get('board', 0.0))
+    at('delivery_sign', 25.6, 0.153, 2.1)
+    at('app_stand', 21.8, 7.2, 0, H2 - 0.4)
+    at('tyres', 27.4, 7.4)
+    at('hazard_stripe', 27.7, 4.4, 0.001)
+    at('tool_chest', 27.3, 0.44)
+    at('coat_rack_helmets', 21.6, 1.0, 0, math.pi)
+    chibi(23.4, -3.2, H2, seated=False)
+    for loc, dims in (((24.5, 0.0, 1.35), (7.3, 0.3, 2.7)), ((21.0, -4.0, 0.75), (0.3, 8.3, 1.5)), ((24.5, -8.0, 0.75), (7.3, 0.3, 1.5)),
+                      ((21.0, -12.5, 0.75), (0.3, 9.0, 1.5)), ((24.5, -17.0, 0.75), (7.3, 0.3, 1.5)), ((28.0, -8.5, 0.28), (0.3, 17.0, 0.55))):
+        stub(loc, dims)
+    rendered('hall2', (24.5, -8.4, 0.5), 14.0)
+    for o in set(bpy.data.objects) - made:
+        if o.type == 'MESH' and o.name not in roots:
+            bpy.data.objects.remove(o, do_unlink=True)
+    # ---- the terrace
+    for i, (x, z) in enumerate(((13.4, 19.0), (19.8, 19.0), (13.4, 21.5), (16.6, 21.5), (19.8, 21.5), (23.0, 19.0), (23.0, 21.5),
+                                (26.2, 19.0), (26.2, 21.5))):
+        at('table_wood_4', x, z)
+        at('parasol_3', x, z, 0.55)
+        for s in (-1, 1):
+            at('chair_bistro_3', x + s * 0.72, z, 0, -s * H2)
+        if i % 3 == 0:
+            chibi(x - 0.78, -z, H2)
+    x = 11.6
+    while x < 27.6:
+        at('hedge_flowers', x + 0.8, 22.7)
+        x += 2.0
+    z = 17.6
+    while z < 22:
+        at('hedge_flowers', 27.7, z + 0.8, 0, H2)
+        z += 2.0
+    for x in (11.6, 27.6):
+        at('light_post', x, 20.25)
+    at('string_lights', 19.6, 20.25, roots['light_post'].get('hook', 2.62) - roots['string_lights'].get('hook', -0.02))
+    for loc, dims in (((19.5, -17.0, 0.75), (17.0, 0.3, 1.5)), ((11.0, -20.0, 0.75), (0.3, 6.0, 1.5))):
+        stub(loc, dims)
+    rendered('hall3', (19.6, -20.2, 0.8), 13.0)
 else:
     # one table per tier: the table at the origin, chairs 0.72 m either side facing it, sitters 0.06 m back
     made = []

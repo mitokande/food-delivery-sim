@@ -48,7 +48,7 @@ def inset(sheet, d, path, x, y, tag='45 px/m'):
     d.text((x - im.width + 3, y - im.height - 14), tag, font=f, fill=INK)
 
 stats = json.load(open(os.path.join(RAW, 'stats.json'))) if os.path.exists(os.path.join(RAW, 'stats.json')) else {}
-if KIT in ('kitchen', 'front'):
+if KIT in ('kitchen', 'front', 'rooms'):
     ORDER = list(stats.keys())
 names = [n for n in ORDER if os.path.exists(os.path.join(CELLS, f'cell-{n}.png'))]
 rows = (len(names) + COLS - 1) // COLS
@@ -58,12 +58,14 @@ SH = int(SW * 440 / 520)
 hall = os.path.join(CELLS, 'hall.png')
 HW = COLS * (CW + PAD) - PAD
 HH = int(HW * 0.76) if os.path.exists(hall) else 0
-H = HEAD + rows * (CH + PAD) + 30 + ((len(sets) + 1) // 2) * (SH + PAD) + (HH + 40 if HH else 0) + PAD
+halls = [h for h in ('hall2', 'hall3') if os.path.exists(os.path.join(CELLS, f'{h}.png'))]   # (the rooms kit: more rooms)
+H = HEAD + rows * (CH + PAD) + 30 + ((len(sets) + 1) // 2) * (SH + PAD) + (HH + 40 if HH else 0) * (1 + len(halls)) + PAD
 W = COLS * (CW + PAD) + PAD
 sheet = Image.new('RGB', (W, H), BG)
 d = ImageDraw.Draw(sheet)
 TITLE = {'kitchen': "Ferdi's toy diner - kitchen kit  (assets/models/kitchen.glb, tools/blender/kitchen.py)",
-         'front': "Ferdi's toy diner - front-of-house kit  (assets/models/front.glb, tools/blender/front.py)"}
+         'front': "Ferdi's toy diner - front-of-house kit  (assets/models/front.glb, tools/blender/front.py)",
+         'rooms': "Ferdi's toy diner - back rooms' kit  (assets/models/rooms.glb, tools/blender/rooms.py)"}
 d.text((PAD + 8, 12), TITLE.get(KIT, "Ferdi's toy diner - dining-hall kit  (assets/models/diner.glb, tools/blender/diner.py)"),
        font=font(20), fill=INK)
 d.text((PAD + 8, 38), "game camera (ortho, from +x +z, 0.76 rad down), key light from the upper left, runtime-like shading: "
@@ -96,11 +98,22 @@ if HH:
     d.text((PAD + 8, y), {'kitchen': 'the kitchen at level 3 with all eight stations, laid out as the game lays it out (chibi '
                                      'stand-ins at four stations)',
                           'front': 'the cashier (level 3, three registers) and the entrance (top level, five benches), laid '
-                                   'out as the game lays them out (chibi stand-ins)'}.get(KIT, 'a corner of the hall'),
+                                   'out as the game lays them out (chibi stand-ins)',
+                          'rooms': 'the office at level 5 (the owner a chibi stand-in at his desk), laid out as the game lays it '
+                                   'out'}.get(KIT, 'a corner of the hall'),
            font=font(13), fill=INK)
     im = Image.open(hall).convert('RGB').resize((HW, HH), Image.LANCZOS)
     sheet.paste(im, (PAD, y + 22))
     inset(sheet, d, os.path.join(CELLS, 'hall-true.png'), PAD + HW - 4, y + 22 + HH - 4)
+    for h in halls:     # (the rooms kit: the staff room and the bay, the terrace)
+        y += HH + 40
+        d.text((PAD + 8, y), {'hall2': 'the staff room and the courier bay at level 5 (twelve lockers, both coffee machines), '
+                                       'with the dining, kitchen and front kits\' pieces they reuse',
+                              'hall3': 'the terrace at level 4: nine tables with the top chairs and parasols, the hedges in '
+                                       'bloom, the string lights'}[h], font=font(13), fill=INK)
+        im = Image.open(os.path.join(CELLS, f'{h}.png')).convert('RGB').resize((HW, HH), Image.LANCZOS)
+        sheet.paste(im, (PAD, y + 22))
+        inset(sheet, d, os.path.join(CELLS, f'{h}-true.png'), PAD + HW - 4, y + 22 + HH - 4)
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 sheet.save(OUT, optimize=True)
 print('sheet', OUT, sheet.size)

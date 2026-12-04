@@ -15,8 +15,9 @@ const PACKED = {
   // (Ferdi's, idle4.html: KayKit's Restaurant Bits and Furniture Bits, Kenney's Furniture Kit)
   rbits: 'assets/models/kit-restaurant-bits.glb', fbits: 'assets/models/kit-furniture-bits.glb', furniture: 'assets/models/kit-furniture.glb',
   // (Ferdi's toy look, idle4.html?look=toy: our own diner furniture, tools/blender/diner.py; the kitchen's, kitchen.py;
-  // the entrance's and the cashier's, front.py)
+  // the entrance's and the cashier's, front.py; the office's, the staff room's, the terrace's and the bay's, rooms.py)
   diner: 'assets/models/diner.glb', kitchen: 'assets/models/kitchen.glb', front: 'assets/models/front.glb',
+  rooms: 'assets/models/rooms.glb',
 };
 const RAW = {
   roads: 'kenney_city-kit-roads', commercial: 'kenney_city-kit-commercial_2.1', suburban: 'kenney_city-kit-suburban_20',

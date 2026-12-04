@@ -121,8 +121,9 @@ function piece(kit, name, s, ry = 0) {
   return g;
 }
 // (toy look) a piece of one of our own kits: 'diner', the dining hall's (assets/models/diner.glb, tools/blender/diner.py),
-// 'kitchen', the kitchen's (kitchen.glb, kitchen.py), 'front', the entrance's and the cashier's (front.glb, front.py); if
-// a kit didn't load, its rooms keep today's furniture. Made at
+// 'kitchen', the kitchen's (kitchen.glb, kitchen.py), 'front', the entrance's and the cashier's (front.glb, front.py),
+// 'rooms', the office's, the staff room's, the terrace's and the bay's (rooms.glb, rooms.py); if a kit didn't load, its
+// rooms keep today's furniture. Made at
 // the game's scale, its origin on the floor (nothing to scale or centre), in the kit's materials (toy.js). The body
 // casts and takes shadows; the baked contact card under it does neither and goes with the floor's other shadow cards
 // (drawn first of what is see-through, so glass in front doesn't hide it)
@@ -293,7 +294,10 @@ function wallSegments() {
 export async function createWorld(game, markerEl) {
   const G = () => game.G;
   await Promise.all([loadKit('food'), loadKit('suburban'), loadKit('roads'), loadKit('rbits'), loadKit('fbits'), loadKit('furniture'), loadKit('cars'),
-    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; })]); // (toy look: our own dining-hall, kitchen and front-of-house kits, the baked floors, the walls)
+    TOY && loadKit('diner'), TOY && loadKit('kitchen'), TOY && loadKit('front'), TOY && loadKit('rooms'), TOY && loadSurfaces(), TOY && import('./toywalls.js').then((m) => { buildToyWalls = m.buildToyWalls; })]); // (toy look: our own dining-hall, kitchen, front-of-house and back rooms' kits, the baked floors, the walls)
+  // (toy look) the office, the staff room, the terrace and the bay: our own kit and the other kits' pieces they reuse,
+  // all of them loaded; else today's furniture there
+  const backKit = TOY && ['rooms', 'diner', 'kitchen', 'front'].every(hasKit);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#9cc3d3');
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 300);
@@ -714,6 +718,110 @@ export async function createWorld(game, markerEl) {
     }
   }
 
+  // (toy look) the office, the staff room, the terrace and the courier bay from our own kit (rooms.glb) and the other kits'
+  // pieces they reuse (the dining hall's plant and picture, the kitchen's counter and shelf, the entrance's bench as the
+  // staff room's sofa), at today's places, footprints and levels. The office: the dust-sheeted desk at level 0; the desk
+  // with the computer, the owner's chair, the bookcase (full from level 2), the gold frame round Uncle Ferdi's portrait
+  // (the portrait is today's picture), the safe, the standing lamp, the plant; the oval rug of each level from 2, the
+  // armchair and the low table from 3, the television from 4. The staff room: a locker per slot bought (dressed from level
+  // 3), the wooden table with three bistro chairs and a mug, the coffee counter (the kitchen's) and its machines, the
+  // uniform rack, the plant; the sofa (cushioned from 4), its rug and the picture from 2, the television from 3. The
+  // terrace: per table a wooden table (enamel-topped from level 4), two bistro chairs by the parasols bought and a parasol
+  // (dressed from level 3); the hedges along the street and the alley (in bloom from 3), the posts and the string lights
+  // from 2. The bay: the bag counter and shelf (the kitchen's), the sign, the app's kiosk, the tyres, the hazard stripe;
+  // the tool chest from 2, the helmet rack from 3.
+  // What never moves or pops is merged per room and level (frontStatic); the terrace's table sets pop in when bought, so
+  // they stay one group a table, each the same two merged meshes (body, cards) per kind of set; the lockers, the coffee
+  // machines and the uniform rack stay pieces of their own
+  const room = (name) => own('rooms', name);
+  const H2 = Math.PI / 2;
+  const backTo = (p, z) => { p.position.z += z - bodyBox(p).min.z; return p; }; // (its back on a wall's face at z)
+  const portrait = {}; // (the portrait's plane and picture, made once)
+  function backOffice(g, lv) {
+    const face = WALL.t / 2 + 0.003; // (the back wall's face)
+    frontStatic(g, 'office:' + Math.min(lv, 5), (t) => {
+      if (!lv) { placed(t, room('desk_sheet'), 3.2, 0, 3.2); return; }
+      if (lv >= 2) placed(t, room(`rug_oval_${Math.min(lv, 5)}`), 3.2, 0.001, 3.4);
+      placed(t, room('office_desk'), 3.2, 0, 3.45);
+      placed(t, room('desk_chair'), 3.2, 0, 2.05);
+      backTo(placed(t, room(lv >= 2 ? 'bookcase_full' : 'bookcase'), 5.5, 0, 0), face);
+      const fr = room('portrait_frame'); placed(t, fr, 2.4, 1.85 - (fr.userData.frame ?? 0), face);
+      placed(t, room('safe'), 0.6, 0, 6.8, H2);
+      placed(t, room('floor_lamp'), 0.65, 0, 0.75);
+      placed(t, diner('plant_pot'), 6.3, 0, 7.3);
+      if (lv >= 3) { placed(t, room('armchair'), 1.0, 0, 4.6, H2); placed(t, room('low_table'), 1.05, 0, 3.3, H2); }
+      if (lv >= 4) placed(t, room('tv_console'), 6.5, 0, 2.6, -H2);
+    });
+    if (!lv) return;
+    portrait.geo ||= planeGeo(0.95, 0.95); portrait.mat ||= SM({ map: artTexture('ferdi'), roughness: 0.7 });
+    const fr = new THREE.Mesh(portrait.geo, portrait.mat); fr.position.set(2.4, 1.85, 0.17); g.add(fr);
+  }
+  function backStaff(g, lv, it, tag) {
+    if (!lv) return;
+    for (let k = 0; k < Math.min(it.lockers, P.LOCKER_SLOTS.length); k++) { // (their backs on the wall, 0.2 m behind the slot)
+      const L = P.LOCKER_SLOTS[k], lg = tag(new THREE.Group(), `locker:${k}`);
+      lg.position.set(L.x - Math.sin(L.ry) * 0.2, 0, L.z - Math.cos(L.ry) * 0.2); lg.rotation.y = L.ry; g.add(lg);
+      lg.add(room(lv >= 3 ? 'locker_3' : 'locker'));
+    }
+    const wallZ = P.ROOMS.staff.z0 + WALL.t / 2 + 0.003; // (the back wall's face)
+    frontStatic(g, 'staff:' + Math.min(lv, 4), (t) => {
+      placed(t, room('table_wood'), 25.0, 0, 13.4);
+      for (const [dx, dz, ry] of [[-0.75, 0, H2], [0.75, 0, -H2], [0, 0.75, Math.PI]]) placed(t, room('chair_bistro'), 25.0 + dx, 0, 13.4 + dz, ry);
+      placed(t, room('mug'), 25.2, H.table, 13.3);
+      placed(t, own('kitchen', 'counter'), 26.6, 0, P.ROOMS.staff.z0 + KBACK); // (the coffee counter: the kitchen's, flush with the wall)
+      placed(t, diner('plant_pot'), 27.4, 0, 16.5, 0, 0.9);
+      if (lv >= 2) {
+        placed(t, front(lv >= 4 ? 'bench_cushions' : 'bench'), 27.25, 0, 15.4, -H2); // (the sofa: the entrance's booth bench)
+        placed(t, room('rug_staff'), 25.2, 0.001, 15.4);
+        const p = placed(t, diner('picture_large'), 25.55, 0, wallZ); // (in the wall's cream band, as the dining hall's)
+        const b = bodyBox(p); p.position.y = (BAND.y0 + BAND.y1) / 2 - (b.min.y + b.max.y) / 2;
+      }
+      if (lv >= 3) placed(t, room('tv_cabinet'), 24.0, 0, 16.5, Math.PI);
+    });
+    if (it.coffee > 0) tag(placed(g, room('coffee_machine'), 26.4, KST, 8.55), 'coffee');
+    if (it.coffee >= 5) placed(g, room('coffee_machine'), 27.0, KST, 8.55);
+    if (it.uniforms > 0) tag(placed(g, room('coat_rack_uniforms'), 27.4, 0, 12.0), 'rack');
+  }
+  const terraceSets = new Map(); // 'level:tier' → [mesh per material]: a table, its two chairs, its parasol
+  function backTerrace(g, lv, it, tag) {
+    if (!lv) return;
+    const tier = Math.min(2, Math.floor(it.parasols * 2 / 5)), key = Math.min(lv, 4) + ':' + tier; // (today's chair steps, the top two as one)
+    if (!terraceSets.has(key)) {
+      const t = new THREE.Group();
+      placed(t, room(lv >= 4 ? 'table_wood_4' : 'table_wood'), 0, 0, 0);
+      for (const s of [-1, 1]) placed(t, room(['chair_bistro', 'chair_bistro_2', 'chair_bistro_3'][tier]), s * 0.72, 0, 0, -s * H2);
+      placed(t, room(lv >= 3 ? 'parasol_3' : 'parasol'), 0, H.table, 0);
+      terraceSets.set(key, mergeByMaterial(t));
+    }
+    for (let i = 0; i < Math.min(it.tables, P.TABLES.terrace.length); i++) {
+      const tb = P.TABLES.terrace[i], tg = tag(new THREE.Group(), `table:${i}`); tg.position.set(tb.x, 0, tb.z); g.add(tg);
+      for (const m of terraceSets.get(key)) tg.add(m.clone());
+    }
+    frontStatic(g, 'terrace:' + Math.min(lv, 3), (t) => { // the hedges along the street and the alley, the string lights
+      const hedge = lv >= 3 ? 'hedge_flowers' : 'hedge';
+      for (let x = 11.6; x < 27.6; x += 2.0) placed(t, room(hedge), x + 0.8, 0, 22.7);
+      for (let z = 17.6; z < 22; z += 2.0) placed(t, room(hedge), 27.7, 0, z + 0.8, H2);
+      if (lv < 2) return;
+      let hook = 2.62;
+      for (const x of [11.6, 27.6]) hook = placed(t, room('light_post'), x, 0, 20.25).userData.hook ?? hook;
+      const sl = room('string_lights'); placed(t, sl, 19.6, hook - (sl.userData.hook ?? 0), 20.25);
+    });
+  }
+  function backBay(g, lv) {
+    if (!lv) return;
+    const face = WALL.t / 2 + 0.003; // (the back wall's face)
+    frontStatic(g, 'bay:' + Math.min(lv, 3), (t) => {
+      placed(t, own('kitchen', 'counter'), 22.7, 0, KBACK); // (the bag counter and its shelf: the kitchen's, hung as there)
+      const sh = own('kitchen', 'shelf'); placed(t, sh, 22.7, 1.32 - (sh.userData.board ?? 0), face);
+      const sg = room('delivery_sign'); placed(t, sg, 25.6, 2.1 - ((sg.userData.bottom ?? -0.3) + 0.3), face);
+      placed(t, room('app_stand'), 21.8, 0, 7.2, H2 - 0.4); // (its screen to the room)
+      placed(t, room('tyres'), 27.4, 0, 7.4);
+      placed(t, room('hazard_stripe'), 27.7, 0.001, 4.4); // (at the garage door)
+      if (lv >= 2) backTo(placed(t, room('tool_chest'), 27.3, 0, 0), face);
+      if (lv >= 3) placed(t, room('coat_rack_helmets'), 21.6, 0, 1.0, Math.PI);
+    });
+  }
+
   const FURNISH = {
     entrance(g, lv, it, tag) {
       if (TOY && hasKit('front')) return frontEntrance(g, lv, it, tag); // (toy look: our own kit; it didn't load: today's things)
@@ -812,6 +920,7 @@ export async function createWorld(game, markerEl) {
       plant(g, 6.4, 9.0, 0.9, lv >= 2 ? '#ff6fae' : null);
     },
     office(g, lv) {
+      if (backKit) return backOffice(g, lv); // (toy look: our own kit; it didn't load: today's things)
       if (!lv) { // a dust sheet over the desk, boxes
         box(1.9, 0.85, 0.95, M('#d8d2c4', { roughness: 1 }), 3.2, 0, 3.2, g);
         return;
@@ -837,6 +946,7 @@ export async function createWorld(game, markerEl) {
       if (lv >= 4) at('furniture', 'televisionVintage', KN, 6.5, 2.6, -Math.PI / 2);
     },
     terrace(g, lv, it, tag) {
+      if (backKit) return backTerrace(g, lv, it, tag); // (toy look: our own kit; it didn't load: today's things)
       if (!lv) return;
       const n = Math.min(it.tables, P.TABLES.terrace.length);
       for (let i = 0; i < n; i++) {
@@ -856,6 +966,7 @@ export async function createWorld(game, markerEl) {
     },
     // the staff room: a locker for everyone the lockers make room for, a table to sit at, coffee, a sofa from Lv 2
     staff(g, lv, it, tag) {
+      if (backKit) return backStaff(g, lv, it, tag); // (toy look: our own kit; it didn't load: today's things)
       if (!lv) return;
       const at = (kit, name, s, x, z, ry = 0, y = 0) => { const p = piece(kit, name, s, ry); p.position.set(x, y, z); g.add(p); return p; };
       for (let k = 0; k < Math.min(it.lockers, P.LOCKER_SLOTS.length); k++) {
@@ -878,6 +989,7 @@ export async function createWorld(game, markerEl) {
     // the courier bay: the shelf for the bags, the app on a stand, a sign; tyres, a tool cabinet with the level (the
     // motors are dynamic: syncBikes)
     bay(g, lv) {
+      if (backKit) return backBay(g, lv); // (toy look: our own kit; it didn't load: today's things)
       if (!lv) return;
       const at = (kit, name, sc, x, z, ry = 0, y = 0) => { const p = piece(kit, name, sc, ry); p.position.set(x, y, z); g.add(p); return p; };
       if (TOY && hasKit('kitchen')) { const c = own('kitchen', 'counter'); c.position.set(22.7, 0, KBACK); g.add(c); } // (toy look: the kitchen's counter)
@@ -1110,7 +1222,7 @@ export async function createWorld(game, markerEl) {
         if (sp.sit) { anim = c.st === 'eat' && v.c?.actions['sit-eat'] ? 'sit-eat' : 'sit'; y = (spotId[0] === 'b' ? 0.27 : H.seat) + SIT.y; x -= Math.sin(ry) * SIT.back; z -= Math.cos(ry) * SIT.back; }
         else if (c.st === 'pay' || c.st === 'inspect') anim = 'interact-right';
       }
-      v.kitSeat = TOY && y > 0 && (spotId.startsWith('d:') || (spotId.startsWith('b:') && hasKit('front'))); // (toy look: seated on a dining-hall chair or a waiting bench, the kits')
+      v.kitSeat = TOY && y > 0 && (spotId.startsWith('d:') || (spotId.startsWith('b:') && hasKit('front')) || (spotId.startsWith('t:') && backKit)); // (toy look: seated on a dining-hall chair, a waiting bench or a terrace chair, the kits')
       setPose(v, x, z, ry, anim, y, dt, snap);
       // a guest of note wears a name tag over their head
       if (c.vip) {
@@ -1171,6 +1283,7 @@ export async function createWorld(game, markerEl) {
         else if (sp.sit) { anim = 'sit'; y = H.seat + 0.2 + SIT.y; }
         else if (s.carry) anim = 'holding-both';
       }
+      if (backKit) v.kitSeat = y > 0 && s.at === 'office'; // (toy look: the owner in the kit's desk chair, which has its own card)
       setPose(v, x, z, ry, anim, y, dt, snap);
       if (v.hat) v.hat.visible = S.youCook(g);
       if (v.c) v.c.obj.visible = !(s.role === 'courier' && s.st === 'work' && s.anim === 'ride'); // (out on the motor: see syncBikes)
@@ -1355,6 +1468,8 @@ export async function createWorld(game, markerEl) {
     }
     for (const p of streetLamps) l.push({ x: p.x, z: p.z, r: 4.2, k: 1.0 });
     if (lvNow('dining') >= 4) for (const [x, z] of PENDANTS) l.push({ x, z, r: 2.6, k: 0.35 }); // (dinerDecor's pendant lamps)
+    if (backKit && lvNow('terrace') >= 2) for (let x = 13.0; x < 27; x += 2.2) l.push({ x, z: 20.25, r: 2.0, k: 0.32 }); // (backTerrace's string lights, over the aisle)
+    if (backKit && lvNow('office') >= 1) l.push({ x: 0.65, z: 0.75, r: 1.7, k: 0.4 }); // (backOffice's standing lamp)
     return l;
   }
   let lastH = -1;

@@ -1,9 +1,10 @@
 # Ferdi's: the "toy diner" look
 
 The art direction for Ferdi's (`idle4.html`), tried next to today's look behind `?look=toy`.
-Status (2026-12-03): the light, the material, the walls, every floor, the dining hall's furniture, the kitchen's
-furniture and appliances and the furniture of the entrance and the cashier are built (see "As built" at the end). The
-other rooms' furniture, the surroundings, the characters and the interface art still come from today's kits.
+Status (2026-12-04): the light, the material, the walls, every floor and the furniture of every room inside the building
+(the dining hall, the kitchen, the entrance, the cashier, the office, the staff room, the terrace and the courier bay)
+are built (see "As built" at the end). The ruins' junk, the surroundings, the characters and their vehicles, the food
+and the interface art still come from today's kits.
 Today's look is Kenney and KayKit kit models at three scales, flat canvas floors, a sun that sits behind the camera
 and painted interface art on top: it reads as an asset-kit prototype. The toy look replaces it with one hand-made
 miniature: a 1950s family diner built like a soft vinyl toy set, with our own models, surfaces, light and shader.
@@ -174,6 +175,25 @@ In `world.js`, `M(color, opts)` already returns `toyMat(color, opts)` when `TOY`
   counter, and are baked with the neighbours in place, so the run's shadow has no seams. `cake_case` carries the extra
   `plate` (the height of its cake stand's top, where the cakes and the dome stand). `cake_dome` is glass (id 2) and
   has no card: the game draws it with a see-through material of its own (the kit material is opaque).
+- The fourth set, for the office, the staff room, the terrace and the courier bay (`assets/models/rooms.glb`, built by
+  `tools/blender/rooms.py`, which imports `diner.py`'s, `kitchen.py`'s and `front.py`'s code the same way), at today's
+  footprints and heights. What the other kits have is reused by the game, not modelled again: the dining kit's
+  `plant_pot` and `picture_large`, the kitchen's `counter` and `shelf` (the bay's bag counter, the staff room's coffee
+  counter), the front kit's `bench` and `bench_cushions` (the staff room's sofa). The office: `desk_sheet` (level 0),
+  `office_desk` (extras `top`: 0.87 m), `desk_chair` (its seat at 0.47 m: world.js seats a member of staff at H.seat +
+  0.2; the owner faces +Z), `bookcase`, `bookcase_full`, `portrait_frame` (on the wall, origin at its back centre;
+  extras `frame`: the frame's centre over the origin, `opening`: 0.925 m, so the edge of the game's own 0.95 m portrait
+  plane, 0.02 m out from the wall, hides under the moulding), `safe`, `floor_lamp`, `rug_oval_2` to `_5` (flat, 7 mm, no
+  card), `armchair`, `low_table`, `tv_console`. The staff room: `locker`, `locker_3` (0.47 x 0.4 m in their 0.52 m slots,
+  1.35 m tall, the back 0.2 m behind the origin), `table_wood` (top 0.55 m; also the terrace's, `table_wood_4` its
+  enamel-topped level-4 variant), `chair_bistro`, `chair_bistro_2`, `chair_bistro_3` (seat 0.27 m, the sitter faces +Z;
+  the staff room's and, as the parasols' tiers, the terrace's), `mug`, `coffee_machine` (both stand on a top: origin at
+  the top), `coat_rack_uniforms`, `rug_staff`, `tv_cabinet`. The terrace: `parasol`, `parasol_3` (they stand on a table
+  top, origin there, and have no card: the canopy's real shadow and the table's card do that; extras `radius`, `top`),
+  `hedge`, `hedge_flowers` (1.6 x 0.42 m planter boxes), `light_post` (extras `hook`: 2.62 m), `string_lights` (hangs
+  from its two ends: the cable's top at y = 0 where it is hooked, extras `hook`: -0.02, the origin midway between the
+  posts, 16 m apart). The bay: `delivery_sign` (on the wall; extras `bottom`), `app_stand`, `tyres`, `tool_chest`,
+  `coat_rack_helmets`, `hazard_stripe` (flat).
 - Under each model a contact-shadow card: a second primitive or child mesh with a material named `toy_shadow`,
   flat on the floor at y = 0.012, `COLOR_0.rgb` white and `COLOR_0.a` the shadow strength (0 at the rim, at most 0.5
   under the model), baked from the model's own occlusion of the floor. A card is a fan of about 50 triangles: its
@@ -218,13 +238,13 @@ It writes `<outdir>/idle4-0.png` in about a minute and can run several times in 
 reference pictures (the target painting, today's game from the same camera, the light test) are in the look-dev
 scratch folder named in each task.
 
-## As built (2026-12-03)
+## As built (2026-12-04)
 
 ### What the game does under `?look=toy`
 
-- `world.js` loads the kits `diner`, `kitchen` and `front`, `surfaces.json`, the floor textures and `toywalls.js` with
-  the other kits, before the first frame. Without the flag none of them is requested; the only extra file is `toy.js`
-  (the gate).
+- `world.js` loads the kits `diner`, `kitchen`, `front` and `rooms`, `surfaces.json`, the floor textures and
+  `toywalls.js` with the other kits, before the first frame. Without the flag none of them is requested; the only extra
+  file is `toy.js` (the gate).
 - Floors: every room and the outside ground use the baked surfaces. Room floors start at the room's front-left
   corner, outside planes at world (0, 0). One texture upload per surface.
 - Walls: four meshes for the whole building (body, terrace glass, shop glass, occlusion strips on the floor).
@@ -235,7 +255,7 @@ scratch folder named in each task.
 - Dining hall: `table_round` and the four `chair_diner_N` comfort tiers replace today's table and chair at every
   level (if the kit fails to load, today's furniture is used). Plants from level 2, flowering ones from 3, pictures
   from 2 on the left wall only (the camera never sees the right wall's face), the `waiter_station` from 3 at the
-  end of the pass, three pendant lamps from 4. The terrace keeps today's pieces.
+  end of the pass, three pendant lamps from 4.
 - Kitchen: the kitchen kit replaces today's back row, prep table, crates and stations at every level, at today's
   places (if the kit fails to load, today's pieces are used). By level: one fridge (`fridge_1`), the counter run with
   the sink, the shelf, two crates and the plain prep table at 1; a second fridge, the sink's splash, the board and
@@ -263,8 +283,27 @@ scratch folder named in each task.
   room and level into one mesh per material, as the kitchen's back row. A guest on a waiting bench hides their blob,
   as on a dining chair (the bench has its own card). Today's flowering plants made new sphere geometries at every
   rebuild of these rooms (a few hundred over some level changes); under the flag nothing is made per rebuild.
-- Characters, motors and the terrace's table sets carry a `toyBlob()`. A character's blob is hidden while they sit
-  on a kit chair or a kit bench. Today's room-glow planes and lamp pools are hidden: the lamps light the rooms themselves.
+- The office, the staff room, the terrace and the courier bay: the rooms kit and the other kits' pieces it reuses
+  replace everything today's `FURNISH.office`, `.staff`, `.terrace` and `.bay` place, at every level and item count, at
+  today's places and footprints (if one of the four kits fails to load, today's pieces are used in all four rooms; the
+  floor plan and the sim are untouched). The office: the dust-sheeted desk at level 0; the desk with the computer, the
+  owner's chair, the bookcase (full from level 2), the gold frame round today's portrait plane (made once now, not at
+  every rebuild), the safe, the standing lamp, the plant; the oval rug of each level from 2, the armchair and the low
+  table from 3, the television from 4. The staff room: a locker per slot bought (`locker_3` from level 3), the wooden
+  table with three bistro chairs and a mug, the coffee counter and its machines (`coffee`: the first, the second from 5),
+  the uniform rack (`rack`), the plant; the sofa (`bench`, cushioned from 4), its rug and the picture from 2, the
+  television from 3. The terrace: per table (`table:N`) a wooden table (enamel-topped from level 4), two bistro chairs
+  by today's parasol steps (the top two steps as one) and a parasol (`parasol_3` from level 3); the hedges along the
+  street and the alley (in bloom from 3); the posts and the string lights from 2 (the right post stands in the alley's
+  planter, as today's pole). The bay: the bag counter and its shelf, the sign, the app's kiosk (its screen turned to the
+  room: ry pi/2 - 0.4 instead of today's + 0.4), the tyres, the hazard stripe; the tool chest from 2, the helmet rack from
+  3. What never moves or pops is merged per room and level (two draws a room). The terrace's table sets pop in when
+  bought, so each stays a group of its own, holding the two merged meshes (body, cards) of its kind of set (`level:tier`,
+  cached): two draws a table. The lockers, the coffee machines and the uniform rack stay pieces of their own (they pop).
+  At night the lamp field also has pools under the string lights and the office's standing lamp.
+- Characters and motors carry a `toyBlob()`. A character's blob is hidden while they sit on a kit chair or a kit bench
+  (the dining hall's, the entrance's, the terrace's, the owner's desk chair). Today's room-glow planes and lamp pools are
+  hidden: the lamps light the rooms themselves.
 
 ### The kit as built (`tools/blender/diner_build.sh` rebuilds and checks it, about 3 minutes)
 
@@ -364,14 +403,76 @@ footprints, the case's `plate`, the cakes inside the dome at every radius, the d
 `tools/blender/diner_render.py --kit front --sets` renders the cashier at level 3 and the entrance at its top level as
 the game lays them out.
 
+### The back rooms' kit as built (`tools/blender/rooms_build.sh` rebuilds, checks and renders it, about 6 minutes)
+
+The office is the building's one darker, richer room: wood and brown leather on the cherry carpet, mustard for the brass
+and the gold (the frame, the lamps, the armchair's velvet), the rugs in the room's colours. The staff room is mint, wood
+and cream (mint lockers, a wooden table, mint-and-wood bistro chairs). The terrace is leaf and cream under the parasols,
+wood and mint below them. The bay is cream and chrome round a cherry sign and a cherry tool chest (cherry stays an
+accent outside the office). 39 models, 15.5k triangles (and 1.35k in cards), 189 KB. The pieces the camera never sees
+(both televisions and the tyres stand behind walls from this camera) are kept plain. The terrace's and the staff room's
+chairs are the bistro chairs, not the dining kit's: up to eighteen stand on the terrace, and the dining chairs cost 450 to
+800 triangles each.
+
+| model | size x, y, z (m) | triangles + card |
+|---|---|---|
+| `desk_sheet` (level 0: folds round the hem, the computer a lump under it, a box on it) | 2.01, 1.13, 1.07 | 506 + 60 |
+| `office_desk` (wooden pedestals, a leather blotter, a cream computer, keyboard, mug, banker's lamp, name plate) | 1.68, 1.24, 0.90 | 1177 + 60 |
+| `desk_chair` (ink five-star foot, chrome column and arms, buttoned brown leather; seat 0.47) | 0.63, 1.18, 0.66 | 662 + 50 |
+| `bookcase` (a cupboard, three shelves half full of books) | 1.84, 1.82, 0.62 | 934 + 60 |
+| `bookcase_full` (every shelf full, books lying on top, a brass cup) | 1.84, 2.05, 0.62 | 1339 + 60 |
+| `portrait_frame` (a mustard moulding round a 0.925 m opening, a picture light, a plaque) | 1.10, 1.34, 0.18 | 394 |
+| `safe` (ink, a brass line round the door, chrome dial and wheel, brass hinges) | 0.60, 0.80, 0.73 | 325 + 50 |
+| `floor_lamp` (dark foot, chrome stem, a cream drum shade of lamp glass) | 0.40, 1.34, 0.40 | 238 + 50 |
+| `rug_oval_2` (wood border, cream), `_3` (cream, mustard, mint), `_4` (mustard, cream, cherry), `_5` (mustard, cream, cherry) | 3.50, 0.01, 2.70 | 194 to 306 |
+| `armchair` (mustard velvet club chair, a cherry cushion) | 1.00, 0.70, 0.88 | 618 + 60 |
+| `low_table` (wood on splayed legs, two magazines; top 0.28) | 0.80, 0.30, 0.50 | 232 + 50 |
+| `tv_console` (a 50s set on legs, its screen of lamp glass) | 0.94, 0.70, 0.59 | 248 + 50 |
+| `locker`, `locker_3` (mint enamel; a cream door, chrome vents, a name card, a brass plate) | 0.47, 1.35, 0.45 | 222, 288 + 40 |
+| `table_wood`, `table_wood_4` (round, a dark rim; a milk enamel top in a mint rim) | 0.87, 0.55, 0.87 | 352 + 50 |
+| `chair_bistro`, `_2`, `_3` (mint tube frame, wooden seat and back; + a leaf cushion; + a cream back cushion) | 0.44, 0.63, 0.45 | 261, 331, 407 + 40 |
+| `mug` | 0.13, 0.09, 0.08 | 127 + 30 |
+| `coffee_machine` (mint body, chrome dome, brass finial, two cups) | 0.40, 0.46, 0.50 | 307 + 40 |
+| `coat_rack_uniforms` (a cream jacket, a mint apron, a cap) | 0.56, 1.96, 0.56 | 378 + 50 |
+| `rug_staff` (cream, a mint border, a wood line) | 1.80, 0.01, 2.70 | 130 |
+| `tv_cabinet` (a wooden sideboard with mint doors, the set on it) | 0.94, 1.11, 0.61 | 390 + 50 |
+| `parasol`, `parasol_3` (ten leaf and cream gores; + a scalloped valance, a brass finial) | 1.92, 2.13, 1.83 | 152, 232 |
+| `hedge`, `hedge_flowers` (a wooden planter, a pill of leaves; + six blossoms) | 1.60, 0.75 / 0.77, 0.42 | 192, 282 + 40 |
+| `light_post` (stone foot, wooden post, chrome cap) | 0.22, 2.73, 0.22 | 160 + 40 |
+| `string_lights` (16 m of ink cable, eighteen mustard bulbs of lamp glass) | 15.90, 0.49, 0.10 | 922 |
+| `delivery_sign` (a cherry board, a cream line, DELIVERY in raised cream strokes) | 2.40, 0.60, 0.07 | 554 |
+| `app_stand` (mint column, cream top at 0.72, a tablet of mint lamp glass with a cherry map pin) | 0.50, 1.12, 0.42 | 368 + 50 |
+| `tyres` | 0.61, 0.55, 0.64 | 280 + 50 |
+| `tool_chest` (cherry, chrome bars, a wooden top at 0.55, an ink toolbox) | 1.10, 0.70, 0.58 | 580 + 60 |
+| `coat_rack_helmets` (a cherry and a mint helmet, a courier's jacket) | 0.61, 1.85, 0.66 | 438 + 50 |
+| `hazard_stripe` (mustard bars across an ink strip) | 0.40, 0.01, 2.40 | 52 |
+
+`tools/blender/diner_check.py --kit rooms` checks the desk's top at 0.87 m, the owner's seat at 0.47 m and the backs
+behind the sitters, the bookcases' 1.82 m, the frame's 1.1 m and its opening (under the 0.95 m portrait), the rugs',
+the sign's and the stripe's sizes, the lockers within their slots and 1.35 m tall, the tables' tops at 0.55 m, the
+bistro seats at 0.27 m, the parasols within 0.95 m with their canopy above the guests' heads, the hedges' boxes, the
+string lights' span, the kiosk's and the chest's tops, and today's footprints for the rest; it knows two more mounts:
+`over` (stands on a table top without a card) and `ceiling` for the string lights. `tools/blender/diner_render.py --kit
+rooms --sets` renders the office, the staff room with the bay, and the terrace at their top levels as the game lays them
+out (it imports the other kits for the pieces these rooms reuse).
+
 ### Checks to repeat after every step
 
 - Today's look is unchanged: the old look in the worktree against `git archive origin/main`, people and plates
-  hidden and the clock stopped, differs in 0 pixels (full view, dining hall, kitchen, cashier, entrance, night, low
-  tier, phone). Without the flag none of the toy look's files is requested (`performance` resource entries).
-- Cost in the full view, toy against today's look. Medium tier: 658 draw calls against 1071, 190k triangles
-  against 143k, 14 shader programs (14 before the front kit too: the cake dome shares the windows' glass program).
-  Low tier: 424 against 606, 101k against 72k. The kitchen alone (level 3, five stations), medium: 51 draws and 34k
+  hidden and the clock stopped, differs in 0 pixels (full view, dining hall, kitchen, cashier, entrance, office, staff
+  room, terrace, bay at levels 0 and 3, every room at its top level, night, low tier, phone). Run the shots one at a
+  time: a single stray pixel can differ between two runs of the same checkout, so compare main against main first.
+  Without the flag none of the toy look's files is requested (`performance` resource entries).
+- Cost in the full view (the standard state: the bay at level 0), toy against today's look. Medium tier: 446 draw
+  calls against 1075, 206k triangles against 145k, 13 shader programs. Low tier: 312 against 606, 110k against 73k.
+  Before the back rooms' kit: 658 draws, 190k triangles and 14 programs (medium), 424 and 101k (low). The four back
+  rooms alone, standard state (the per-room counts include the shadow pass on medium): the office 6 draws and 12.6k
+  triangles against today's 55 and 6.1k, the staff room 29 and 11.8k against 70 and 5.8k, the terrace 20 and 23.9k
+  against 141 and 20.8k, the bay at level 3 5 and 6.7k against 25 and 4.0k; low tier: 5 and 6.5k against 30 and 3.1k,
+  20 and 6.3k against 46 and 3.0k, 14 and 12.5k against 74 and 10.5k, 4 and 3.5k against 15 and 2.0k. Everything bought
+  (the office and the staff room at 5 with twelve lockers, the terrace at 4 with nine tables, the bay at 5), medium: 480
+  draws and 229k triangles against 775 and 203k before the kit (old look: 1187 and 157k). The back rooms cost far fewer
+  draws but about twice the triangles of today's few, crude pieces there. The kitchen alone (level 3, five stations), medium: 51 draws and 34k
   triangles against today's 97 and 46k; low: 32 and 18k against 52 and 23k. The entrance (level 5, five benches, five
   plants), medium: 34 draws and 15.7k triangles against today's 84 and 19.2k; low: 23 and 7.9k against 40 and 9.0k.
   The cashier (level 4, two registers, the birthday cake), medium: 18 and 5.7k against 47 and 7.1k; low: 13 and 3.2k
@@ -391,8 +492,9 @@ the game lays them out.
 - The target painting is warmer than the game at midday (it is a golden-hour picture). More warmth is a matter of
   `RIG.haze`, `RIG.key` and `TOY_GRADE`, at some cost to palette accuracy.
 - Three of the four plant spots in the dining hall are hidden behind walls (in today's look too).
-- Rebuilding a room leaks a few of today's resources in other rooms (parasol textures, sphere geometries, signs):
-  as on main, left alone (the kitchen's dish pictures no longer, under the flag).
+- Rebuilding a room leaks a few of today's resources (parasol textures, sphere geometries, the bay's sign): as on main,
+  left alone. Under the flag none of them is made any more (the kitchen's dish pictures, the office's portrait, the
+  terrace's parasols and string lights, the bay's sign are our own or made once); only the ruins' dust heaps remain.
 - Kitchen: the back counters keep today's 1.26 m depth, so the cherry tops are large red areas (the target's counters
   are shallower); the stations' bodies hide behind the pass and only their tops tell them apart; the food on them,
   the dish pictures and their posts are still today's (the food kit's wooden boards read orange); the ice-cream bar
@@ -409,7 +511,20 @@ the game lays them out.
   checks). Customers stand about in the entrance in the standard screenshot: the shot's setup empties the guests but
   not `G.queue` and `G.regs`, which then hold stale ids and block the line (in today's look too).
 
+- The back rooms: they cost about twice today's triangles there (see the checks), though a tenth of the draws. The
+  terrace's chairs have three tiers for today's four parasol steps (the top two share `chair_bistro_3`). The office's
+  television, the staff room's television and plant, the bay's tyres stand behind walls from this camera, and the bay's
+  kiosk and the office's plant mostly do (as today's); the owner's chair is mostly under the owner. The right string
+  light post stands in the alley's planter (where today's pole stood). The uniform and helmet racks are small and busy
+  from this camera. The courier bay looks empty until couriers are hired: its motors are today's vehicles (the
+  characters' and vehicles' turn), and nothing of ours stands where they park.
+- The rooms at level 0 still show today's junk (crates and cardboard boxes from the furniture kits, planks and dust
+  heaps as raw boxes and half spheres, the yellow tape across the doors as boxes), in every room: `ruins()` is shared by
+  all eight rooms and was outside the furniture steps. A small kit of our own (planks, a crate, a box, a dust heap, a
+  tape) would finish the building.
+
 ### Roll-out order
 
-Office, staff room, terrace; then the surroundings (neighbours, street, trees), the characters, the interface art.
-The kitchen's food and dish pictures and the rest of the food go with the characters' and the interface's turn.
+The ruins' junk (every room at level 0); then the surroundings (neighbours, street, trees); the characters and their
+vehicles (the couriers' motors, the food truck, the tour van); the food and the kitchen's dish pictures; the interface
+art.

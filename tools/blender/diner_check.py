@@ -1,7 +1,7 @@
 """Validate a kit of the toy look (assets/models/diner.glb, kitchen.glb) against the kit contract
 (design/ferdis-toy-look.md) and the scene facts.
 
-    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front]
+    blender -b --factory-startup -P tools/blender/diner_check.py -- [--glb assets/models/diner.glb] [--kit diner|kitchen|front|rooms]
 
 The kit is named by --kit, else by the file's name.
 
@@ -27,6 +27,10 @@ Exits non-zero, listing every problem, when a rule is broken.
       the slot's middle, their cards open only at the module's ends), the level-3 module's things clear of the
       registers' places, the register and the condiments within today's footprints, the cake case's `plate` extra on
       its stand, the cakes inside the dome, the dome glass only and without a card, the posts within 0.26 m;
+    * the back rooms: today's footprints and heights of the office's, the staff room's, the terrace's and the bay's
+      pieces (the desk's top at 0.87 m, the owner's seat at 0.47 m, the lockers within their 0.52 m slots and 1.35 m tall,
+      the wooden table's top at 0.55 m, the parasols' canopies over the guests' heads and within 0.95 m, the hedges'
+      1.6 x 0.42 m boxes, the string lights' 16 m span, the rugs' and the sign's sizes, the kiosk's and the chest's tops);
     * card: flat at y = 0.012 above its surface, rgb white, alpha <= 0.5, 0 along its rim, covering the footprint.
 """
 import bpy, os, sys, json, struct, math
@@ -68,7 +72,22 @@ FRONT = {
     'condiments': ('table', 200), 'cake_case': ('floor', 350), 'cake': ('table', 250), 'cake_birthday': ('table', 350),
     'cake_dome': ('glass', 250), 'queue_post': ('floor', 150), 'queue_post_3': ('floor', 200),
 }
-MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT}[KIT]
+# (rooms: 'over' = stands on a table top without a card (the parasols), 'ceiling' = hangs from its origin (the string
+# lights), 'rug' = lies flat, no card)
+ROOMS = {
+    'desk_sheet': ('floor', 540), 'office_desk': ('floor', 1250), 'desk_chair': ('floor', 710), 'bookcase': ('floor', 1000),
+    'bookcase_full': ('floor', 1420), 'portrait_frame': ('wall', 420), 'safe': ('floor', 350), 'floor_lamp': ('floor', 260),
+    **{f'rug_oval_{lv}': ('rug', 330) for lv in (2, 3, 4, 5)}, 'armchair': ('floor', 660), 'low_table': ('floor', 250),
+    'tv_console': ('floor', 270), 'locker': ('floor', 240), 'locker_3': ('floor', 310), 'table_wood': ('floor', 380),
+    'table_wood_4': ('floor', 380), 'chair_bistro': ('floor', 280), 'chair_bistro_2': ('floor', 360),
+    'chair_bistro_3': ('floor', 440),
+    'mug': ('table', 140), 'coffee_machine': ('table', 330), 'coat_rack_uniforms': ('floor', 410), 'rug_staff': ('rug', 140),
+    'tv_cabinet': ('floor', 420), 'parasol': ('over', 170), 'parasol_3': ('over', 250), 'hedge': ('floor', 210),
+    'hedge_flowers': ('floor', 300), 'light_post': ('floor', 170), 'string_lights': ('ceiling', 980),
+    'delivery_sign': ('wall', 590), 'app_stand': ('floor', 400), 'tyres': ('floor', 300), 'tool_chest': ('floor', 620),
+    'coat_rack_helmets': ('floor', 470), 'hazard_stripe': ('rug', 60),
+}
+MODELS = {'diner': DINER, 'kitchen': KITCHEN, 'front': FRONT, 'rooms': ROOMS}[KIT]
 IDS = {0, 1, 2, 3, 5, 7, 9, 10}
 PALETTE = ['#e0524a', '#c8312f', '#8f1f24', '#fbf3e2', '#f3e6cf', '#d9c6a5', '#8fd3c3', '#5fb7a6', '#3d8a7c',
            '#d18a52', '#b5693a', '#7d4526', '#e3e8ee', '#b9c0c8', '#7c8490', '#4a4856', '#2b2a33', '#fbf6ea',
@@ -285,6 +304,115 @@ def front_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes):
         fail(f'{name}: size {[round(v, 3) for v in size]}')
 CAKES = []
 
+# ---------------------------------------------------------------- the back rooms (world.js: today's footprints)
+def rooms_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes):
+    P = {i: P[i] for p in mp for i in p.vertices}      # (the model, its card left out)
+    def colour_ys(hexc):
+        return [P[i][1] for p in mp for i in p.vertices
+                if max(abs(round(v * 255) - q) for v, q in zip(col.data[p.loop_start].color_srgb[:3], hexrgb(hexc))) <= 3]
+    def within(w, d, h=None, hmin=0.0):
+        if size[0] > w + 1e-3 or size[2] > d + 1e-3 or (h is not None and not hmin <= hi[1] <= h):
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.3f} tall (today: within {w} x {d}'
+                 + (f', {hmin}..{h} tall)' if h is not None else ')'))
+    def top_at(hexc, y, tol=0.006, what='top'):
+        ys = colour_ys(hexc)
+        t = max(ys) if ys else 0.0
+        notes.append(f'{what} {t:.3f}')
+        if abs(t - y) > tol:
+            fail(f'{name}: {what} at {t:.3f} (today: {y})')
+    if name == 'desk_sheet':
+        within(2.05, 1.1, 1.2, 0.8)
+    if name == 'office_desk':
+        within(1.7, 0.92)
+        top_at('#b5693a', 0.87, what='desk top')
+    if name == 'desk_chair':
+        within(0.74, 0.7, 1.35, 1.0)
+        seat = [P[i][1] for i in P if abs(P[i][0]) < 0.2 and abs(P[i][2]) < 0.15 and P[i][1] < 0.6]
+        st = max(seat) if seat else 0
+        notes.append(f'seat {st:.3f}')
+        if abs(st - 0.47) > 0.006:
+            fail(f'{name}: seat top {st:.3f} (the owner sits at H.seat + 0.2: 0.47)')
+        if max(P[i][2] for i in P if P[i][1] > hi[1] - 0.05) > -0.08:
+            fail(f'{name}: its back is not behind the sitter (the owner faces +Z)')
+    if name.startswith('bookcase'):
+        within(1.86, 0.64)
+        top_at('#b5693a', 1.82, 0.01, 'cornice')
+    if name == 'portrait_frame':
+        if abs(size[0] - 1.1) > 0.01 or size[2] > 0.25:
+            fail(f'{name}: {size[0]:.3f} wide, {size[2]:.3f} out from the wall (today: 1.1)')
+        c = float(ex.get('frame', 0))
+        inner = min(max(abs(P[i][0]), abs(P[i][1] - c)) for i in P)     # (the opening: a square round the frame's centre)
+        notes.append(f'opening {2 * inner:.3f}')
+        if not 0.85 < 2 * inner < 0.95:
+            fail(f'{name}: opening {2 * inner:.3f} (the portrait is 0.95: its edge must hide under the moulding)')
+    if name == 'safe':
+        within(0.62, 0.75, 0.85, 0.7)
+    if name == 'floor_lamp':
+        within(0.56, 0.56, 1.5, 1.2)
+    if mount == 'rug':
+        w, d = (0.4, 2.4) if name == 'hazard_stripe' else (1.8, 2.7) if name == 'rug_staff' else (3.5, 2.7)
+        if abs(size[0] - w) > 0.02 or abs(size[2] - d) > 0.02 or hi[1] > 0.011:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.4f} thick (today: {w} x {d}, flat under the cards at 0.012)')
+    if name == 'armchair':
+        within(1.02, 0.9, 0.75, 0.55)
+    if name == 'low_table':
+        within(0.82, 0.52, 0.32, 0.24)
+    if name == 'tv_console':
+        within(0.96, 0.64, 0.8, 0.5)
+    if name.startswith('locker'):
+        within(0.48, 0.46)
+        if abs(hi[1] - 1.35) > 0.01:
+            fail(f'{name}: {hi[1]:.3f} tall (today: 1.35)')
+        if hi[2] > 0.26 or lo[2] < -0.21:
+            fail(f'{name}: z {lo[2]:.3f}..{hi[2]:.3f} (its back on the wall 0.2 m behind the centre)')
+    if name.startswith('table_wood'):
+        within(0.92, 0.92)
+        top_at('#fbf6ea' if name.endswith('_4') else '#b5693a', 0.55, what='table top')
+    if name.startswith('chair_bistro'):
+        within(0.5, 0.5, 0.75, 0.55)
+        seat = [P[i][1] for i in P if abs(P[i][0]) < 0.12 and abs(P[i][2]) < 0.1 and P[i][1] < 0.4]     # (inside the legs)
+        st = max(seat) if seat else 0
+        notes.append(f'seat {st:.3f}')
+        if abs(st - 0.27) > 0.006:
+            fail(f'{name}: seat top {st:.3f} (scene: 0.27)')
+        if max(P[i][2] for i in P if P[i][1] > hi[1] - 0.05) > -0.08:
+            fail(f'{name}: its back is not behind the sitter (the sitter faces +Z)')
+    if name == 'mug':
+        within(0.14, 0.14, 0.12, 0.06)
+    if name == 'coffee_machine':
+        within(0.58, 0.6, 0.5, 0.35)
+    if name.startswith('coat_rack'):
+        within(0.72, 0.72, 2.0, 1.7)
+    if name == 'tv_cabinet':
+        within(0.96, 0.64, 1.2, 0.9)
+    if name.startswith('parasol'):
+        r = max(math.hypot(P[i][0], P[i][2]) for i in P)
+        low = min(P[i][1] for i in P if math.hypot(P[i][0], P[i][2]) > 0.2)
+        notes.append(f'radius {r:.3f} rim {low:.3f}')
+        if r > 0.975 or abs(hi[1] - 2.1) > 0.06:
+            fail(f'{name}: {r:.3f} round, {hi[1]:.3f} over the table (today: 0.95 round, its top 2.1 over the table)')
+        if low < 1.5:
+            fail(f'{name}: the canopy comes down to {low:.3f} over the table (the guests\' heads)')
+    if name.startswith('hedge'):
+        if abs(size[0] - 1.6) > 0.02 or abs(size[2] - 0.42) > 0.02 or abs(hi[1] - 0.75) > 0.03:
+            fail(f'{name}: {size[0]:.3f} x {size[2]:.3f}, {hi[1]:.3f} tall (today: 1.6 x 0.42, the hedge to 0.74, blossoms on it)')
+    if name == 'light_post':
+        within(0.25, 0.25, 2.8, 2.6)
+    if name == 'string_lights':
+        if abs(size[0] - 15.9) > 0.15 or lo[1] < -0.5 or size[2] > 0.12:
+            fail(f'{name}: {size[0]:.3f} long, down to {lo[1]:.3f}, {size[2]:.3f} across (the posts 16 m apart)')
+    if name == 'delivery_sign':
+        if abs(size[0] - 2.4) > 0.01 or abs(size[1] - 0.6) > 0.01 or size[2] > 0.1:
+            fail(f'{name}: {size[0]:.3f} x {size[1]:.3f} (today: 2.4 x 0.6)')
+    if name == 'app_stand':
+        within(0.56, 0.56, 1.3, 1.0)
+        top_at('#f3e6cf', 0.72, what='top')
+    if name == 'tyres':
+        within(0.64, 0.64, 0.58, 0.5)
+    if name == 'tool_chest':
+        within(1.12, 0.6, 0.75)
+        top_at('#b5693a', 0.55, what='top')
+
 # ---------------------------------------------------------------- re-import
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=GLB)
@@ -364,7 +492,7 @@ for name, (mount, budget) in MODELS.items():
     elif mount == 'run':
         if abs(lo[1]) > 0.003:
             fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the floor')
-    elif mount in ('table', 'glass'):
+    elif mount in ('table', 'glass', 'over'):
         if abs(lo[1]) > 0.003:
             fail(f'{name}: lowest point y = {lo[1]:.3f}, not on the table top')
         if abs((lo[0] + hi[0]) / 2) > 0.02 or abs((lo[2] + hi[2]) / 2) > 0.02:
@@ -418,6 +546,8 @@ for name, (mount, budget) in MODELS.items():
         kitchen_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
     if KIT == 'front':
         front_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
+    if KIT == 'rooms':
+        rooms_facts(name, mount, me, mp, P, col, lo, hi, size, ex, notes)
     # card
     camax = None
     if cp:
