@@ -1,0 +1,386 @@
+{
+ "aiko": {
+  "file": "assets/toyui/faces/aiko.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/aiko.webp"
+  ],
+  "what": "the scene figure mgr:kitchen"
+ },
+ "baron": {
+  "file": "assets/toyui/faces/baron.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/baron.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "brick": {
+  "file": "assets/toyui/faces/brick.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/brick.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "bruno": {
+  "file": "assets/toyui/faces/bruno.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/bruno.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "c1": {
+  "file": "assets/toyui/faces/c1.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/c1.webp"
+  ],
+  "what": "the scene figure g:2"
+ },
+ "c2": {
+  "file": "assets/toyui/faces/c2.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/c2.webp"
+  ],
+  "what": "the scene figure g:10"
+ },
+ "c3": {
+  "file": "assets/toyui/faces/c3.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/c3.webp"
+  ],
+  "what": "the scene figure g:7"
+ },
+ "c4": {
+  "file": "assets/toyui/faces/c4.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/c4.webp"
+  ],
+  "what": "the scene figure g:3"
+ },
+ "c5": {
+  "file": "assets/toyui/faces/c5.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/c5.webp"
+  ],
+  "what": "the scene figure g:11"
+ },
+ "c6": {
+  "file": "assets/toyui/faces/c6.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/c6.webp"
+  ],
+  "what": "the scene figure g:20"
+ },
+ "c7": {
+  "file": "assets/toyui/faces/c7.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/c7.webp"
+  ],
+  "what": "the scene figure g:8"
+ },
+ "c8": {
+  "file": "assets/toyui/faces/c8.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/c8.webp"
+  ],
+  "what": "the scene figure g:12"
+ },
+ "critic": {
+  "file": "assets/toyui/faces/critic.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/critic.webp"
+  ],
+  "what": "the scene figure vip:critic"
+ },
+ "dex": {
+  "file": "assets/toyui/faces/dex.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/dex.webp"
+  ],
+  "what": "the scene figure mgr:bay"
+ },
+ "dolores": {
+  "file": "assets/toyui/faces/dolores.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/dolores.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "ferdi": {
+  "file": "assets/toyui/faces/ferdi.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/story/ferdi.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "greta": {
+  "file": "assets/toyui/faces/greta.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/greta.webp"
+  ],
+  "what": "the scene figure mgr:staff"
+ },
+ "guide": {
+  "file": "assets/toyui/faces/guide.webp",
+  "size": [
+   384,
+   384
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/guide.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "inspector": {
+  "file": "assets/toyui/faces/inspector.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/inspector.webp"
+  ],
+  "what": "the scene figure vip:inspector"
+ },
+ "kyle": {
+  "file": "assets/toyui/faces/kyle.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/kyle.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "lou": {
+  "file": "assets/toyui/faces/lou.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/lou.webp"
+  ],
+  "what": "the scene figure mgr:terrace"
+ },
+ "marco": {
+  "file": "assets/toyui/faces/marco.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/marco.webp"
+  ],
+  "what": "the scene figure mgr:dining"
+ },
+ "okafor": {
+  "file": "assets/toyui/faces/okafor.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/okafor.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "patel": {
+  "file": "assets/toyui/faces/patel.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/patel.webp"
+  ],
+  "what": "the scene figure mgr:cashier"
+ },
+ "pip": {
+  "file": "assets/toyui/faces/pip.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/pip.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "reporter": {
+  "file": "assets/toyui/faces/reporter.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/reporter.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "rosa": {
+  "file": "assets/toyui/faces/rosa.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/rosa.webp"
+  ],
+  "what": "the scene figure mgr:entrance"
+ },
+ "sharp": {
+  "file": "assets/toyui/faces/sharp.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/sharp.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "sly": {
+  "file": "assets/toyui/faces/sly.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/sly.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "todd": {
+  "file": "assets/toyui/faces/todd.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/todd.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "victor": {
+  "file": "assets/toyui/faces/victor.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/victor.webp"
+  ],
+  "what": "new figure from the people kit"
+ },
+ "you": {
+  "file": "assets/toyui/faces/you.webp",
+  "size": [
+   256,
+   256
+  ],
+  "kind": "face",
+  "replaces": [
+   "assets/ui4/faces/you.webp"
+  ],
+  "what": "the scene figure you"
+ }
+}

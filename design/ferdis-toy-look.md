@@ -9,8 +9,10 @@ owner, the builder, the managers and the guests of note), the vehicles (the cour
 Victor's food truck, the tour van) with the mailbox, the tips, the scaffolding and the dust puffs, and the food (every
 dish on the menu plated, carried, on the pass and left on a table, the food cooking on each station, the delivery bag,
 the dish signs over the stations with pictures rendered from our own food) are built (see "As built" at the end). The
-3D scene under the flag is all ours but for two code-built effects (the confetti, the lamps' glow); the interface art is
-today's ("What is still not ours", under "As built").
+3D scene under the flag is all ours but for two code-built effects (the confetti, the lamps' glow). The interface
+(2026-12-05, the first of three steps): its skin (panels, plates, buttons, bars, badges, bubbles, tags, frames) and its
+core pictures (every portrait, the general icons, the room sheets' items, the dish pictures) are ours; the mini games'
+art, the cook-offs' and the city's, and the story's illustrations are today's ("The interface as built").
 Today's look is Kenney and KayKit kit models at three scales, flat canvas floors, a sun that sits behind the camera
 and painted interface art on top: it reads as an asset-kit prototype. The toy look replaces it with one hand-made
 miniature: a 1950s family diner built like a soft vinyl toy set, with our own models, surfaces, light and shader.
@@ -914,6 +916,177 @@ open at the neck and the sleeves; pushed 12 cm back into the belly, every dish f
 `tools/blender/diner_render.py --kit meals` renders the cells (the dishes on the dining table, the bag on the kitchen's
 counter, each station's food on its station, the sign on the grill).
 
+### The interface as built (`tools/toyui/build.sh` rebuilds it, about 15 minutes)
+
+The first of three interface steps (2026-12-05): the interface's skin and its core pictures. The HTML over the scene is
+in the toy language: cream enamel panels and bars in a cherry band and a thin chrome trim, cherry title plates with two
+chrome rivets, thick pressable toy buttons, cream plaques with a cherry number disc over the rooms, portraits and icons
+that are our own toy people and toy objects. Layout, texts and behaviour are today's. Under the flag only.
+
+How the game does it:
+- `js/idle4/toyui.js` (a dynamic import, `main.js` awaits it under the flag before the interface is made): the skin's
+  two style sheets (`css/idle4-toy-skin.css`, generated; `css/idle4-toy.css`, written), the class `toyui` on the root
+  element (every rule of the skin hangs from `:root.toyui`), the manifest `assets/toyui/ui.json`, and the pictures of
+  its `preload` decoded before the boot screen goes (every skin part and the first screen's pictures: nothing pops in,
+  nothing shifts; at most 4 s, then it goes on).
+- `toy.js` exports `PICS` and `pic(path)`: our picture for today's path where the manifest has one, today's otherwise,
+  and always today's without the flag (`PICS` stays empty). Every picture path of the interface goes through it:
+  ui.js's `ICON`, `ART`, `UI`, `FACE` (and so `DICON`, `IT`, the faces, the mail pictures, Uncle Ferdi), world.js's
+  dish bubbles, the arrow and the hammer over the rooms, mini.js's `IMG` (the mini games and fix.js), arena.js's map
+  and arena. The item icons and Uncle Ferdi's picture are made when shown (they were strings made when ui.js loaded,
+  before the manifest is read). The events' marks (today emoji) are our pictures under the flag: Victor's truck and
+  the tour van (the garage kit's), the star, the gems, the clipboard. Two marks the markup draws as text or line art
+  are drawn by the skin's CSS: the settings gear (our `gear` icon) and the mailbox's envelope over the scene.
+- A later step adds its pictures to a group of the manifest (or a new group in `manifest.py`'s `GROUPS`) and runs
+  `manifest.py`: no code changes.
+
+The skin (`tools/toyui/skin.py`, plain python3 + numpy): every part is a few raised layers (rounded rectangles and discs:
+a body, a band, a chrome trim, a lip) on a height field, lit as the scene is lit: one key from the upper left (bevels
+facing it go to the colour's light value, the others to its dark value shifted lilac; the palette's three values are the
+ramp, so a lit cream is cream_lt, not white), gloss on enamel, chrome as a painted sky-and-floor reflection, lilac
+occlusion in the creases, an ink outline (the edge's colour darkened towards the lilac ink) round what sits over the
+scene, a soft lilac-ink drop shadow; rendered at 12 pixels a CSS pixel and brought down to 3 (crisp on a 3x phone), webp
+(colour at quality 92, the alpha exact). Each part is a nine-slice: `css/idle4-toy-skin.css` holds its whole
+`border-image` (the picture, its slices, their widths in CSS pixels, its outset for the shadow and outline) as
+`--tk-<part>`, at full, three-quarter (`-s`) and half (`-xs`) size; a round part (the discs, the bubbles, the close button,
+the round frames) is drawn whole as the middle of a nine-slice with no edges (four quarters meeting in the middle left
+hairline seams) at each size the CSS draws it (`--tk-disc-cherry-30`). A border-image draws without changing a box, so
+the layout is today's: a button's lip and a row's edge hang under the box, as today's buttons' 3 px lip did.
+The parts (67 pictures, 244 KB): `panel` (the windows and the room sheet; the sheet without its bottom edge on a phone),
+`title` (the title plate), `plate` (the top bar, the room plaques, the quest bar), `banner-*` (the event banner, flush
+left: cream, cherry for Victor, mustard for the critic and the star, mint for the inspector and the van, wood, chrome for a
+slump), `btn-*` and `btn-*-on` (cherry the main action, mustard claim and buy, mint on and positive, cream the secondary,
+grey disabled; pressed: the lip 2 px thinner while the CSS moves the button 2 px down, so the face sinks and the lip's
+bottom stays), `close`, `row`, `row-mint`, `row-mustard`, `row-cherry`, `row-chrome` (list rows, cards, tiles), `well`
+(an icon's recess in a row), `inset` (notes, the chart, progress boxes, the reward), `track`, `track-ink` and `fill-*`
+(bars), `pill-*` (counts, badges, tags, prices, gifts), `toast-*`, `disc-cherry`, `disc-mustard` (a ruin), `disc-mint`,
+`dot`, `bubble`, `bubble-mint`, `bubble-cherry` (over people), `ava-sq-*` and `ava-round-*` (portrait frames: a chrome ring
+round a field, mint ours, cherry Gristle's, mustard Rita's and the guests of note's, cream the regulars'), `frame` (round a
+story picture, a room's snapshot, a mini game's stage), `tab-cherry`, `tab-cream`, `navbar`, `rule`, `screen` (the ad's
+stand-in).
+Text takes the palette's colours: ink (`#2b2a33`) on cream, ink_lt for the second line; cream with an edge in the colour's
+dark on cherry and mint; ink on mustard; numbers in the top bar in ink, the team in cherry, income in mint_dk, fame in
+wood_dk; nothing outside the palette (and the cards' lilac ink). The game's display face (Rubik ExtraBold, Fredoka) is kept. Over the scene every plate,
+pill, tag and bubble has the ink outline, the chrome rim and the lilac drop shadow: they stay readable over the cream
+floors, the checkered hall, the deck, the dark street and at night (the paintover's weakness, cream on cream, solved by
+the edge rather than a darker plate). The backdrop behind a window is the lilac ink at half strength. In the top bar the four
+cells share the plate by what they hold (today in four equal parts) and its icons are 26 px (today 32, pulled 4 px into
+the cell before them): a team count of 12/12 no longer runs under the cash icon on a phone (today it does), and cash in
+the hundred billions with gems in the tens of thousands still fit, edge to edge.
+
+The pictures (one recipe per kind; the look in `tools/blender/toyui_look.py`, the post step in `tools/toyui/pics.py`):
+- One material: the kits' runtime contract read as the kit sheets read it (colour and occlusion from `COLOR_0`, the
+  surface from `TEXCOORD_0.u`); modelled pieces get the same surfaces by palette name, and the icon script bakes their
+  occlusion into `COLOR_0.a` as the kits do. One light: the toy rig placed in each camera's frame (the key from the
+  screen's upper left, a weak cool fill from the right, a faint warm rim, cream sky and lilac ground), at each kind's
+  strengths (KINDS: key, fill, rim, front, the ambient's strength and ground). Gloss at roughness 0.23: a toy's clear
+  highlight. Cameras, orthographic: `icon` (items too) 30 degrees round from the front right and 24 down, `dish` 30 round
+  and 40 down, both with a firm key (4.4), a brighter rim (1.8) and a weaker ambient (0.72): a deeper shaded side, so a
+  reward reads as a glossy object; `face` 22 round and 3 down on one fixed box (the head, the neck, the shoulders and the
+  upper chest; every head the same size, a tall hat cut by the frame), with a soft warm light from the front, a warm
+  ground and the baked occlusion's lilac at 30% (the first pass, frontal with a lilac ground, turned light skin
+  purple). Post: icons, items and dishes cropped to their silhouette with one margin (192 px, 8 px margin, a 6 px
+  outline (icons 5 px: they sit in 26 to 32 px boxes), saturation 1.25 for icons, 1.2 for items; dishes a 4 px margin and 1.4: the food fills its well and reads
+  rich); faces keep their framing (256 px, 6 px outline, saturation 1.15; Rita 384 px for her talk box). No shadow is
+  baked into a picture: the CSS gives each one a small lilac-ink drop shadow. Webp at quality 88.
+- The interface's accents (`toyui_look.py` `UIX`): three colours in three values that the locked palette lacks and a
+  game's rewards need, allowed in the interface's pictures only (never in the 3D scene, never in the skin): gold
+  (`ui_gold_lt` `#ffd95a`, `ui_gold` `#f2a922`, `ui_gold_dk` `#b86f12`: coins, trophies, stars, the sun, Rita's pencil,
+  earrings: mustard reads as a yellow, not as metal), a banknote and "good" green (`ui_green_lt` `#9be86a`, `ui_green`
+  `#5cc23f`, `ui_green_dk` `#358a2a`: cash, the thumbs up, the upgrade arrow, the happy end of the mood scale: leaf is
+  the plants' dull green) and a jewel violet (`ui_gem_lt` `#b78cff`, `ui_gem` `#7b4fe0`, `ui_gem_dk` `#4e2fa6`: the
+  gems, the premium currency, which in plum read as fruit).
+- Portraits (`tools/blender/toyui_faces.py`, 32 pictures, 271 KB): every face of `assets/ui4/faces` and Uncle Ferdi's
+  photo (`assets/story/ferdi.webp`), as busts of our toy people put together from people.glb as people.js puts them
+  together (the same parts and colours as the figure in the scene, a hat swapping the hair style by `hat_hair`), posed
+  in idle, smoothed and subdivided twice (the kit's 16-sided heads read as facets at this size; the shapes stay). Each
+  has a face of its own (`tools/blender/toyui_face.py`; the kit's one face, two dot eyes and a little smile, is taken off
+  the head copy): raised stickers following the head's surface, a little larger than the kit's face so they read at
+  32 px: glossy ink eyes with a white glint, lids in the skin's colour (half shut, sleepy, angry, sad), or shut and happy,
+  or winking; tapered brows darker than the hair (arched, raised, one raised, angry, worried, flat, thick); a mouth (a
+  closed smile, a smirk, a frown, a flat line, an "o", a grin with its top teeth, a laugh with teeth and a tongue, a
+  clenched grimace), cherry with lipstick; a moustache as a chunky ridge in its owner's style (twirl, handlebar, pencil,
+  walrus; the kit's moustache part left off); blush, freckles, lashes, gold hoop earrings, a beauty spot, a sticking
+  plaster, bubble gum, a pencil, a head wrap; the kit's glasses in red frames, its sunglasses pushed up. Each character's
+  face (`FACES` in toyui_faces.py) is taken from today's painted portrait of the same person: the owner's wide-eyed grin,
+  Rita's shut-eyed laugh and the pencil over her ear, Rosa's red-lipped grin and hoops, Marco's half-shut eyes and
+  twirl, Aiko's lashes, Mr. Patel's laugh behind his glasses under a walrus, Lou's wink and her sunglasses up, Greta's
+  smirk and raised brow, Dex's grin and freckles, the critic's raised brow over his monocle and his pursed mouth, the
+  inspector's stern walrus, Victor's half-shut smirk under a twirl, Dolores' red smirk and beauty spot, Chef Baron's
+  scowl and handlebar, Mrs. Sharp's glare, frown and red glasses, Todd's cocky grin, Pip's bored eyes and bubble gum,
+  Brick's clenched grimace and plaster, Kyle's freckled smirk, Sly's sleepy smirk and pencil moustache, Uncle Ferdi's wink
+  and laugh, Bruno's laugh in his beard, Mrs. Okafor's content smile under a tangerine and gold head wrap, the reporter's
+  bright grin; the regulars a laugh, a scowl, a grin, a content smile, a laugh, a frown, a wink, a grin (c1 to c8). The
+  scene's figures: the owner, the seven managers (people.js CAST), the critic and the inspector, the eight regulars
+  c1-c8 (guests: GUEST_LOOKS 2, 10, 7, 3, 11, 20, 8, 12). New, from the same parts (no figure in the scene yet): Rita
+  (grey bun, a rose dress, the waiters' milk apron), Uncle Ferdi (grey, a wood cap, a moustache, cherry dungarees),
+  Victor (slicked ink hair, a moustache, a plum suit, a lime tie) and Gristle Burger's people in Victor's two colours
+  (Dolores, Chef Baron in an ink toque, Mrs. Sharp, and Todd, Pip, Brick, Kyle and Sly in plum caps with a lime brim and
+  plum tees), Bruno the grocer, Mrs. Okafor, the Gazette's reporter.
+- Icons (`tools/blender/toyui_icons.py`, 27 pictures, 216 KB): modelled from primitives (with
+  tools/blender/icons.py's helpers), each piece turned into a kit model before the render (`bake()`: its colour into
+  `COLOR_0`, the occlusion baked across the whole icon into its alpha, the surface into uv.x, the kits' material): so a
+  coin's star, a ribbon on a box, a face's eyes go soft lilac in their creases as the scene's do. Flat things (the coin,
+  the star, the gear, the mood faces) stand turned left of the camera and tilted up towards the key (facing the camera
+  full on they took half the key and mirrored the lilac horizon). Glossy, saturated, the rewards in the accents:
+  `sun` (a gold body with a happy open face) and `moon` (gold, sleepy, a white twinkle; also for
+  `assets/icons/ui-moon`), `chef` (the people kit's toque in the owner's milk and cherry, stretched 1.3 times in height
+  and crowned with six cloth puffs: the bare part read as a cushion), `cash` (green notes, a stamp, a gold band), `coin`
+  (gold, a raised star), `gems` (faceted brilliant cuts in the jewel violet, a white sparkle), `trophy` and `star`
+  (gold), `calendar`, `daily` (a gold bow), `mail`, `gear` (new: the settings button), `gift` (cherry, a wide gold
+  ribbon), `quest` (a green tick on a wood board), `lock`, `hammer`, `stopwatch` (a cherry case), `thumbup` (a green
+  mitten, a white cuff) and `thumbdown` (cherry), `cloche`, `map` (the city: a round diorama tile with a little diner, a
+  tree and a cherry pin), `up` (green), and the mood faces `m0` to `m4` in a scale that reads by colour alone (cherry,
+  tangerine, gold, light green, green), with the people's eyes and blush.
+- Items and dishes (`tools/blender/toyui_kit.py`, 35 pictures, 301 KB): the room sheets' rows rendered from the
+  kits' own models where the thing is in the scene, staged as the game stands it, without their contact cards (cropped
+  round a card, a picture came out small and the outlined card read as a smudge), and where a kit model does not say
+  what it is at 48 px, the rendered copy is turned to its telling side and its telling part exaggerated (the kit itself
+  untouched): `bench`, `sign` (the menu stand), `flowers` (`plant_flowers_pink`, its blossoms in the people's rose and
+  larger: in cherry_lt they read red), `table` (`table_round`, `table_setting`, two `chair_diner_2`, the set turned 35
+  degrees), `armchair` (`chair_diner_4`), `register` (from the cashier's side: big keys, a glowing amount, the drawer
+  out with green notes and gold coins), `cake` (the case's counter cut away under its stand, the cake big under a
+  see-through dome, strawberries round its top), `parasol` and `terrace` (`table_wood`, `chair_bistro`, `parasol`),
+  `locker` (three side by side, the near one open with a hoodie inside), `coffee` (`coffee_machine` turned to the camera,
+  a cherry cup under its spout with coffee pouring and steam), `app` (the kiosk turned to the camera, its tablet larger,
+  a burger and a route by the map pin), `scooter` (`motor_vespetta`), `bag` (the food kit's), `helmet` (people.glb's
+  `hat_helmet` with an ink lining and chin strap added for the picture: the bare shell read as a cap); Victor's `truck`
+  and the tour `van` (the garage kit's) for the events' marks. Modelled where nothing in the scene shows the thing:
+  `tray`, `pan`, `sneaker`, `tub`, `card`, `ledger`, `flyers`, `whistle`, `roller`, `uniform` (a chef's jacket under a
+  mint apron on a hanger: the coat rack read as a pole). The dishes: the food kit built fine (`food.py --fine 3`), the
+  `dish` camera, the plate a little smaller and cream under the food so the food fills the well (the burger's stack
+  taller, its top bun lighter, sesame on it; the noodles brighter in a darker broth).
+- The manifest (`tools/toyui/manifest.py` → `assets/toyui/ui.json`): `swap` (today's path → ours: 93 pictures stand in
+  for today's), `preload`, and `made` (every picture with its size, bytes, what it replaces and what it is). One extra
+  swap besides the groups': the hammer on a ruin's label over the scene (`fix/hammer`, the mini games' folder, but on
+  the main view) is our general hammer.
+
+Cost: 161 pictures, 1033 KB in all (the skin 67 and 244 KB, the portraits 32 and 271 KB, the icons 27 and 216 KB, the
+items 27 and 224 KB, the dishes 8 and 77 KB), the two style sheets 67 KB, the manifest 38 KB, toyui.js 2 KB. What the
+main view fetches by the time it is up (the phone, the standard state): with the flag 85 of our pictures (438 KB: every
+skin part, decoded before the boot screen goes, and the first screen's pictures) and 110 KB of style sheets, manifest
+and script, and none of today's interface pictures; without it, 17 of today's (279 KB). So the toy interface adds about
+270 KB to the first screen; a window's pictures come when it opens, as today's did.
+
+The screens. Finished in the toy language (phone 390 x 844 and desktop 1280 x 900, by day and at night): the main view
+(the top bar, the room plaques and their counts, the name tags, the order, cooking, bill and angry bubbles, the tips, the
+mailbox over the scene, the building work's timer, the event banner, the quest bar, Rita's gift, the mail button, the
+bottom bar and the city button, the arrow over what to tap), every room sheet (at every level, a ruin's too), the
+while-you-were-away card, the story cards, Rita's talk box, the mailbox (letters and reviews), a letter, the days card,
+the daily gift, the events card, the crew card, the shop (the gems, the packs, the starter pack, the ad's stand-in),
+settings, the toasts, the card when a room is repaired or renovated (and the restaurant's level). Their frames,
+buttons, bars, pills and frames carry over to the mini games' windows, their offers and results, the city card and the
+cook-off. What is left on those screens is the later steps' (listed below).
+
+Left for step two (the mini games, `assets/ui4/scrub`, `cook`, `flyers`, `fix`: 113 pictures, 3.2 MB): their stages and
+sprites, the tools shown on a ruin's sheet (the washer's gun, the coin roll, the frame, the valve, the mower, the
+rustbucket scooter, the found tin), the offers' heads (the clipboard, the spatula, the megaphone, the flyer), the grade
+stamps. Left for step three (`assets/ui4/duel`: 22 pictures, 533 KB; `assets/story`: 5 pictures, 235 KB): the city's map
+(720 x 1080, 215 KB, the city card; the most out of place: a painted photo-real map in a toy frame), the cook-off's arena
+(720 x 1080, 90 KB), the pins, the tickets, the skills' and the stats' icons (also in the crew card's rows), the story's
+illustrations (768 x 512: `letter`, `diner`, `rival`, `smash` in the story cards, `away` in the while-you-were-away card;
+painted scenes with today's painted people in a chrome frame next to our toy Uncle Ferdi: they clash most after the map).
+
 ### What is still not ours under the flag
 
 An inventory of every mesh in the main scene under `?look=toy`, by where its geometry comes from (every kit's nodes, every
@@ -931,9 +1104,11 @@ plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
   seen) is gone. The inventory run again on the finished work (`food/tools/inv-food-*.js` in the look-dev folder: also
   every station of a kitchen at level 5, a full hall eating every dish, plates on the pass, dirty tables, bags, waiters,
   cooks and couriers carrying, a new game stepped through every dish's unlock) finds exactly these two effects.
-- The interface (HTML over the scene) is today's: its pictures are painted (the faces, the dish pictures in the order and
-  cooking bubbles and the kitchen's items, the mini games' and the cook-offs' pictures, the item icons). The food kit's
-  icons (`assets/toylook/icon-*.webp`, listed in `food.json` with what each could replace) are ready for that step.
+- The interface (HTML over the scene): since 2026-12-05 its skin, every portrait, the general icons, the room sheets'
+  items and the dish pictures are ours ("The interface as built"). Still today's: the mini games' pictures (step two),
+  the cook-offs', the city's and the story's illustrations (step three). The food kit's icons
+  (`assets/toylook/icon-*.webp`) are not used: the interface's dish pictures are rendered for it from the same kit
+  (`assets/toyui/dishes/`, closer, at 40 degrees, richer).
 
 ### Checks to repeat after every step
 
@@ -1039,6 +1214,33 @@ plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
   4.9k triangles against 17 and 1.7k, cashier 8 and 3.6k against 28 and 1.8k). The triangles come from the walls
   (about 29k) and the kits; the dining hall's pieces are not instanced yet.
 
+- After the interface's skin and pictures (2026-12-05): today's look with the interface ON against `git archive
+  origin/main` (the look-dev's `ui1/wire/shotui.sh` with `freeze-ui.js`: the opening cards gone, the clock stopped,
+  people and plates hidden, the CSS animations and transitions off, the toasts hidden, and what differs from run to run
+  by chance in either tree hidden the same in both: the tips' amounts, the income's running average, the bubbles over
+  the guests who happened to arrive, the rooms' counts of them), one shot at a time, each tree twice: the phone's main
+  view 0 differing pixels (main against main: 901, the income plate's 1-pixel jitter), the desktop's main view 0 (main
+  against main 898), the phone's kitchen sheet 0 against one of the two main runs (main against main: 34 pixels of at
+  most 3 levels on the edge of a round badge's border, the browser's antialiasing; the worktree's two runs equal each
+  other); with the interface off, the full view 0 (main against main 0). Without the flag the only file of the toy look
+  requested is `toy.js`, as before: no `toyui.js`, style sheet, manifest or picture of `assets/toyui`. With it, none of
+  today's pictures that have one of ours is requested (a click-through of every room sheet, the mailbox, every window:
+  `ui1/func.mjs`). Every room sheet opens from its label and closes with its X, an item is bought, the quest claimed, a
+  letter collected, the mailbox's tabs switch, every window of the bottom bar, the daily gift, settings and the days
+  card open and close, with nothing in the console but a missing favicon (in both looks). `tools/toyui/skin.py`
+  rebuilds byte for byte; the Blender pictures rebuild pixel for pixel (EEVEE here), webp byte for byte. The kits and
+  their sources are unchanged; `people_check.py` passes.
+  After the fix pass (2026-12-05: a face of its own for every portrait, richer icons in the interface's accents, clearer
+  items and dishes, the top bar's cells): `tools/toyui/build.sh` end to end in 10 min 17 s (20 cores, nothing else
+  running); its icons, dishes and skin came out byte-identical to the pictures made before it by separate runs, and a
+  second render of the portraits, items and dishes gave the same bytes again (32, 27 and 8 of 8). Today's look against
+  main, interface on, one shot at a time: the phone's main view 0, the phone's kitchen sheet 0, the desktop's main view
+  0, the interface off 0 (the noise between runs of the same tree, either tree: 898 pixels on the desktop's Daily button
+  in one run of four, one pixel one level apart on a round badge's edge on the phone in some runs). The click-through
+  under the flag passes again with nothing in the console but two 404s the logger filters as the favicon or a web
+  font (in both looks); without the flag no file of the toy
+  interface is requested.
+
 ### Open points
 
 - Seated diners and chairs: our people are narrower than today's (a 0.68 m head and a 0.38 m body against today's 0.9 m
@@ -1138,11 +1340,30 @@ plates): the scripts are in the look-dev folder (`vehicles/inv-*.js`).
   motor, the truck, the van and the mailbox (one per skeleton, as each person has). The confetti stays code-built boxes (in the
   palette now) and the lamps' glow discs stay MeshBasic, as before.
 
+- The interface: the portraits' faces are portrait-only (the scene's figures keep the kit's one face: at 30 to 70 pixels
+  a metre it is all that shows); a character is recognised by its expression, its marks, its hair, hat and clothes,
+  not by a likeness: the toy heads are all one shape. Gristle Burger's five in their plum caps (Todd, Pip, Brick, Kyle,
+  Sly) are told apart by their faces (a cocky grin, bubble gum, a grimace and a plaster, freckles and a smirk, a sleepy
+  smirk under a pencil moustache) more than by their looks. Mrs. Okafor's head wrap is one tangerine colour (today's
+  is patterned). Rita and Uncle Ferdi, Victor and his people, Bruno, Mrs. Okafor and the reporter are new figures (no
+  figure of theirs walks in the scene). Items: the coffee machine still reads as a machine with a hot cup more than an espresso
+  machine (the kit's body is a mint box), the kiosk stays tall and thin, the cake dome's rim reflects lilac, the ice
+  cream is pale pastel on chrome, the dürüm's lettuce hangs over its smaller plate. Icons: softer highlights than
+  today's painted ones; the map is a simple diorama next to today's detailed island. Under the pictures' rig chrome reads lavender and mint_lt a pale blue (the world's lilac ground fills
+  everything below about 20 degrees: a look-dev decision for the next steps); `TL.mat` pieces get no occlusion unless
+  a script bakes it (toyui_icons.py's `bake()` could move into the look module). Pressing a button sinks it 2 px in place (today's moved what was under it 3 px
+  down while pressed). The skin's 67 parts and the first screen's pictures (about 330 KB) are decoded before the boot
+  screen goes. `toyui_look.camera()` adds a new set of lights each call (one camera a scene: the scripts drop it and its
+  lights before making another). The food's own palette is not in `toyui_look.lin()` (toyui_kit.py reads it from
+  food.py for its pan's patty).
+
 ### Roll-out order
 
-Done: the people (2026-12-04); the vehicles (the couriers' motors, Victor's food truck, the tour van) with the mailbox by
+Done: the interface's skin and core pictures (2026-12-05, step one of three: the skin, the portraits, the icons, the
+items, the dishes; every screen but the mini games', the cook-offs' and the city's own pictures and the story's
+illustrations); the people (2026-12-04); the vehicles (the couriers' motors, Victor's food truck, the tour van) with the mailbox by
 the door, the tips, the scaffolding, the dust puffs (2026-12-04); the food (every dish plated, carried, on the pass and
 left on the tables, the food on the stations, the delivery bag, the dish signs with pictures rendered from our food;
-2026-12-04). Remaining: the interface art (the faces, the dish pictures in the bubbles and the menus, the mini games' and
-the cook-offs' pictures, the item icons, which show people and food painted, not modelled; the food kit's icons are made
-for it, not wired).
+2026-12-04). Remaining: the interface's step two (the mini games' stages, sprites and tools: `assets/ui4/scrub`, `cook`,
+`flyers`, `fix`) and step three (the city's map and pins, the cook-off's arena and its skills' and stats' icons, the
+story's illustrations), each its pictures added to the manifest (`tools/toyui/manifest.py`), no code changes.

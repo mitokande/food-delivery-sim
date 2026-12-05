@@ -8,8 +8,9 @@
 //   not on his crew).
 // What a result is worth is sim.js's business (MINI); the window round the frame, and the cards with the result, are
 // ui.js's. The art is in assets/ui4/scrub, cook and flyers.
+import { pic } from './toy.js';
 
-export const IMG = (n) => `assets/ui4/${n}.webp`;
+export const IMG = (n) => pic(`assets/ui4/${n}.webp`); // (pic: our own picture under ?look=toy where there is one, toy.js)
 export const load = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 export const rnd = (a, b) => a + Math.random() * (b - a);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,8 +25,8 @@ export function play(host, game, { dur, tiers, sfx = () => {}, buzz = () => {} }
   const timed = dur > 0, meter = game.meter;
   host.innerHTML = `<div class="mini ${timed ? '' : 'untimed'}">
     <div class="mtop">
-      <span class="mclock"><img src="${timed || !meter ? 'assets/ui4/stopwatch.webp' : IMG(meter.icon)}" alt="" draggable="false"><b></b></span>
-      <span class="mbar"><u></u>${tiers.map((t) => `<i style="left:${t * 100}%"><img src="assets/ui4/star.webp" alt="" draggable="false"></i>`).join('')}</span>
+      <span class="mclock"><img src="${timed || !meter ? IMG('stopwatch') : IMG(meter.icon)}" alt="" draggable="false"><b></b></span>
+      <span class="mbar"><u></u>${tiers.map((t) => `<i style="left:${t * 100}%"><img src="${IMG('star')}" alt="" draggable="false"></i>`).join('')}</span>
     </div>
     <div class="mstage"><b class="mcount" hidden></b></div>
     <p class="mhint">${game.hint}</p>

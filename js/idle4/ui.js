@@ -4,7 +4,8 @@
 // quest at a time: where it takes you, what holds it up, its reward to claim), the room panel that slides up when a
 // room is tapped (what it holds, what to buy, its renovation), the card when a renovation is done, the mailbox and its
 // letters, the story cards, the "while you were away" card, settings, toasts. The painted art (icons, faces) is in
-// assets/ui4. Numbers that change every frame are patched by live(); renderRoom() rebuilds the panel.
+// assets/ui4 (under ?look=toy our own where we have one: assets/toyui, toy.js pic(); the skin: css/idle4-toy.css).
+// Numbers that change every frame are patched by live(); renderRoom() rebuilds the panel.
 import * as S from './sim.js';
 import * as Q from './quests.js';
 import { app } from '../native.js';
@@ -14,14 +15,16 @@ import * as Mini from './mini.js';
 import * as Fix from './fix.js';
 import * as D from './duel.js';
 import { arena } from './arena.js';
+import { TOY, pic } from './toy.js';
 
-const ICON = (n, cls = '') => `<img class="ic ${cls}" src="assets/icons/${n}.webp" alt="" draggable="false" onerror="this.onerror=null;this.src='assets/icons/${n}.png'">`;
-const ART = (n) => `assets/story/${n}.webp`;
+// (every picture's path goes through pic(): under ?look=toy it is our own where we have one, toy.js)
+const ICON = (n, cls = '') => `<img class="ic ${cls}" src="${pic(`assets/icons/${n}.webp`)}" alt="" draggable="false" onerror="this.onerror=null;this.src='assets/icons/${n}.png'">`;
+const ART = (n) => pic(`assets/story/${n}.webp`);
 // the painted interface art (assets/ui4: icons, and faces for the people)
-const UI = (n, cls = '') => `<img class="u4 ${cls}" src="assets/ui4/${n}.webp" alt="" draggable="false">`;
-const FACE = (n) => `assets/ui4/faces/${n}.webp`;
+const UI = (n, cls = '') => `<img class="u4 ${cls}" src="${pic(`assets/ui4/${n}.webp`)}" alt="" draggable="false">`;
+const FACE = (n) => pic(`assets/ui4/faces/${n}.webp`);
 const DICON = (id) => `<img class="ic" src="${ART('dish-' + id)}" alt="" draggable="false">`;
-const FERDI = `<span class="ferdi"><img src="${ART('ferdi')}" alt="Uncle Ferdi" draggable="false"></span>`;
+const FERDI = () => `<span class="ferdi"><img src="${ART('ferdi')}" alt="Uncle Ferdi" draggable="false"></span>`; // (made when shown: pic() knows our pictures by then)
 const $ = (sel, root = document) => root.querySelector(sel);
 const M = S.money;
 const pct = (x) => `${Math.round(x * 100)}%`;
@@ -32,12 +35,13 @@ const X = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.4 4.9 12 10.
 // what each thing for sale looks like, and what it does now → next
 const IT = (n) => UI(`items/${n}`, 'it');
 const ITEM_ICON = {
-  benches: IT('bench'), sign: IT('sign'), decor: IT('flowers'), tables: IT('table'), waiters: IT('tray'), comfort: IT('armchair'), service: IT('sneaker'),
-  tubs: IT('tub'), cooks: IT('pan'), registers: IT('register'), speed: IT('card'), upsell: IT('cake'), ledger: IT('ledger'), ads: IT('flyers'),
-  training: IT('whistle'), parasols: IT('parasol'), lockers: IT('locker'), coffee: IT('coffee'), uniforms: IT('uniform'), couriers: IT('helmet'),
-  motors: IT('scooter'), app: IT('app'), bags: IT('bag'),
+  benches: 'bench', sign: 'sign', decor: 'flowers', tables: 'table', waiters: 'tray', comfort: 'armchair', service: 'sneaker',
+  tubs: 'tub', cooks: 'pan', registers: 'register', speed: 'card', upsell: 'cake', ledger: 'ledger', ads: 'flyers',
+  training: 'whistle', parasols: 'parasol', lockers: 'locker', coffee: 'coffee', uniforms: 'uniform', couriers: 'helmet',
+  motors: 'scooter', app: 'app', bags: 'bag',
 };
-const itemIcon = (room, id) => (room === 'terrace' && id === 'tables' ? IT('terrace') : ITEM_ICON[id] || UI('up'));
+// (the picture made when it's shown: pic() knows our pictures by then)
+const itemIcon = (room, id) => (room === 'terrace' && id === 'tables' ? IT('terrace') : ITEM_ICON[id] ? IT(ITEM_ICON[id]) : UI('up'));
 // the managers' and the letter writers' faces
 const MGR_FACE = { entrance: 'rosa', dining: 'marco', kitchen: 'aiko', cashier: 'patel', terrace: 'lou', staff: 'greta', bay: 'dex' };
 const MAIL_FACE = { health: 'inspector', regular: 'okafor', victor1: 'victor', victor2: 'victor', bruno: 'bruno', gazette: 'reporter' };
@@ -303,6 +307,7 @@ export function createUI(game) {
     inspector: { icon: '✚', art: 'quest', title: 'Health inspection', cls: 'inspector' },
     van: { icon: '🚐', art: 'map', title: 'A tour van stopped', cls: 'van' },
   };
+  if (TOY) for (const [k, n] of Object.entries({ threat: 'items/truck', critic: 'icons/star', star: 'icons/gems', inspector: 'icons/quest', van: 'items/van' })) EV[k].icon = `<img class="u4" src="assets/toyui/${n}.webp" alt="" draggable="false">`;
   const MOD = { truck: 'Victor\'s truck outside', review: 'The review', fans: 'Fans', gossip: 'Bad gossip', grade: 'A on the door' };
   const pctMod = (x) => `${x >= 1 ? '+' : '−'}${Math.round(Math.abs(x - 1) * 100)}% walk-ins`;
   // the banner's line under the title, for the event on now
@@ -630,7 +635,7 @@ export function createUI(game) {
   // ---------- cards ----------
   function story(i = 0, onDone) {
     const c = STORY[i];
-    const m = modal(`<div class="storyimg"><img src="${ART(c.img)}" alt="" onerror="this.parentNode.classList.add('noimg')">${c.ferdi ? FERDI : ''}</div><h2>${c.title}</h2><p>${c.text}</p>
+    const m = modal(`<div class="storyimg"><img src="${ART(c.img)}" alt="" onerror="this.parentNode.classList.add('noimg')">${c.ferdi ? FERDI() : ''}</div><h2>${c.title}</h2><p>${c.text}</p>
       <button class="btn big" data-x="next">${i < STORY.length - 1 ? 'Next' : 'Open the doors'}</button>`, { cls: 'story', pause: true });
     m.card.querySelector('[data-x="next"]').addEventListener('click', () => {
       m.close(); sfx('ui-tap', { vol: 0.5 });
@@ -950,7 +955,7 @@ export function createUI(game) {
       <div class="set"><span>Sounds</span><button class="btn sm ${s.sfx ? 'green' : 'ghost'}" data-s="sfx">${s.sfx ? 'On' : 'Off'}</button></div>
       ${app ? `<div class="set"><span>Vibration</span><button class="btn sm ${s.haptics ? 'green' : 'ghost'}" data-s="haptics">${s.haptics ? 'On' : 'Off'}</button></div>` : ''}
       <div class="set"><span>Graphics</span><button class="btn sm blue" data-s="quality">${s.quality}</button></div>
-      <button class="btn ghost" data-s="story">${FERDI}Read Uncle Ferdi's letter again</button>
+      <button class="btn ghost" data-s="story">${FERDI()}Read Uncle Ferdi's letter again</button>
       <button class="btn ghost danger" data-s="reset">Start over</button>
       <p class="small">Prototype: phase 10 of the remake (gems, the shop, rewarded ads) on top of phases 1–7. ${app ? '' : '<a class="link" href="idle3.html">Idle Restaurant Manager</a> · <a class="link" href="index.html">The courier game</a>'}</p>
       <button class="btn big" data-x="close">Done</button>`, { cls: 'settings', dismiss: true });

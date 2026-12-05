@@ -1,0 +1,98 @@
+{
+ "burger": {
+  "file": "assets/toyui/dishes/burger.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "dish",
+  "replaces": [
+   "assets/story/dish-burger.webp"
+  ],
+  "what": "the food kit's dish_burger"
+ },
+ "doner": {
+  "file": "assets/toyui/dishes/doner.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "dish",
+  "replaces": [
+   "assets/story/dish-doner.webp"
+  ],
+  "what": "the food kit's dish_doner"
+ },
+ "fish": {
+  "file": "assets/toyui/dishes/fish.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "dish",
+  "replaces": [
+   "assets/story/dish-fish.webp"
+  ],
+  "what": "the food kit's dish_fish"
+ },
+ "hotdog": {
+  "file": "assets/toyui/dishes/hotdog.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "dish",
+  "replaces": [
+   "assets/story/dish-hotdog.webp"
+  ],
+  "what": "the food kit's dish_hotdog"
+ },
+ "icecream": {
+  "file": "assets/toyui/dishes/icecream.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "dish",
+  "replaces": [
+   "assets/story/dish-icecream.webp"
+  ],
+  "what": "the food kit's dish_icecream"
+ },
+ "noodle": {
+  "file": "assets/toyui/dishes/noodle.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "dish",
+  "replaces": [
+   "assets/story/dish-noodle.webp"
+  ],
+  "what": "the food kit's dish_noodle"
+ },
+ "pizza": {
+  "file": "assets/toyui/dishes/pizza.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "dish",
+  "replaces": [
+   "assets/story/dish-pizza.webp"
+  ],
+  "what": "the food kit's dish_pizza"
+ },
+ "sushi": {
+  "file": "assets/toyui/dishes/sushi.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "dish",
+  "replaces": [
+   "assets/story/dish-sushi.webp"
+  ],
+  "what": "the food kit's dish_sushi"
+ }
+}

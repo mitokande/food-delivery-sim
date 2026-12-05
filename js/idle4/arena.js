@@ -6,6 +6,7 @@
 // buttons under the crew. ui.js makes this with its own helpers (modal, toast, the art).
 import * as S from './sim.js';
 import * as D from './duel.js';
+import { pic } from './toy.js';
 
 // where each branch's pin stands on the map (% of its width and height), in the order of D.STAGES
 const PINS = [[38, 88], [63, 80], [29, 75], [50, 69], [67, 62], [50, 55], [35, 49], [57, 45], [66, 38], [44, 33], [37, 26], [52, 21], [71, 21], [45, 14], [55, 8]];
@@ -32,7 +33,7 @@ export function arena({ game, G, modal, toast, sfx, buzz, UI, FACE, DICON, M, MG
     let sel = null; // (the branch open: { id, team, dishes })
     const m = modal(`<h2>${UI('map')} The city</h2>
       <div class="cbar"><button class="cres tix" data-x="refill">${DU('ticket')}<b></b><small></small></button><span class="cres hats">${UI('chef')}<b></b></span><span class="cres brs">${DU('pin-ours')}<b></b></span></div>
-      <div class="cmap"><img class="bg" src="assets/ui4/duel/map.webp" alt="" draggable="false">
+      <div class="cmap"><img class="bg" src="${pic('assets/ui4/duel/map.webp')}" alt="" draggable="false">
         ${D.DISTRICTS.map((d, i) => `<span class="dn" style="left:${LABELS[i][0]}%;top:${LABELS[i][1]}%">${d.name}</span>`).join('')}<div class="pins"></div></div>
       <div class="stage" hidden></div>`, { cls: 'citym', dismiss: true, onClose: () => clearInterval(timer) });
     const pins = m.card.querySelector('.pins'), panel = m.card.querySelector('.stage');
@@ -152,7 +153,7 @@ export function arena({ game, G, modal, toast, sfx, buzz, UI, FACE, DICON, M, MG
     const g = G(), s = D.STAGES[id];
     const cook = (c, who, i) => `<div class="dc ${who}" data-who="${who}" data-i="${i}"><span class="mi">${face(who === 'us' ? MGR_FACE[c.id] : c.id)}<i class="pan">${DU('panic')}</i></span><span class="calm"><i></i></span><b>${c.name.split(' ').pop()}</b>${who === 'them' && c.skill ? `<span class="rsk">${DU(c.skill)}<i></i></span>` : ''}</div>`;
     const m = modal(`<h2>${DU('emblem')} ${s.name}</h2>
-      <div class="darena"><img class="bg" src="assets/ui4/duel/arena.webp" alt="" draggable="false">
+      <div class="darena"><img class="bg" src="${pic('assets/ui4/duel/arena.webp')}" alt="" draggable="false">
         <div class="dscore"><div class="dbar them"><i></i><b>0</b>${DU('pin-rival')}</div><div class="dbar us"><i></i><b>0</b>${DU('pin-ours')}</div><em>First to <u>${X.goal}</u> · <span class="dtime"></span></em></div>
         <div class="drow them">${X.them.cooks.map((c, i) => cook(c, 'them', i)).join('')}</div>
         <div class="dfxs them"></div>

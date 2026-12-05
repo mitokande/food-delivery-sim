@@ -1,0 +1,322 @@
+{
+ "app": {
+  "file": "assets/toyui/items/app.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/app.webp"
+  ],
+  "what": "the delivery app's kiosk, its map with a burger and the pin (rooms kit app_stand)"
+ },
+ "armchair": {
+  "file": "assets/toyui/items/armchair.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/armchair.webp"
+  ],
+  "what": "the plush cherry diner chair (chair_diner_4): comfort"
+ },
+ "bag": {
+  "file": "assets/toyui/items/bag.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/bag.webp"
+  ],
+  "what": "the delivery bag (the food kit's bag)"
+ },
+ "bench": {
+  "file": "assets/toyui/items/bench.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/bench.webp"
+  ],
+  "what": "the entrance's booth bench (front kit bench): waiting seats"
+ },
+ "cake": {
+  "file": "assets/toyui/items/cake.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/cake.webp"
+  ],
+  "what": "the cake on its stand under the glass dome (front kit cake_case, cake, cake_dome)"
+ },
+ "card": {
+  "file": "assets/toyui/items/card.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/card.webp"
+  ],
+  "what": "a mint card terminal with a card in it (paying speed)"
+ },
+ "coffee": {
+  "file": "assets/toyui/items/coffee.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/coffee.webp"
+  ],
+  "what": "the coffee machine with a cup of coffee under its spout (rooms kit coffee_machine)"
+ },
+ "flowers": {
+  "file": "assets/toyui/items/flowers.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/flowers.webp"
+  ],
+  "what": "a pot of pink flowers (front kit plant_flowers_pink, rose blossoms): decor"
+ },
+ "flyers": {
+  "file": "assets/toyui/items/flyers.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/flyers.webp"
+  ],
+  "what": "a fanned stack of three flyers (ads)"
+ },
+ "helmet": {
+  "file": "assets/toyui/items/helmet.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/helmet.webp"
+  ],
+  "what": "the courier's helmet (people kit hat_helmet, cherry and milk)"
+ },
+ "ledger": {
+  "file": "assets/toyui/items/ledger.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/ledger.webp"
+  ],
+  "what": "a fat cherry ledger with mustard corners (all prices)"
+ },
+ "locker": {
+  "file": "assets/toyui/items/locker.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/locker.webp"
+  ],
+  "what": "three staff lockers, one open (rooms kit locker)"
+ },
+ "pan": {
+  "file": "assets/toyui/items/pan.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/pan.webp"
+  ],
+  "what": "an ink skillet with a wooden handle, a patty in it (cooks)"
+ },
+ "parasol": {
+  "file": "assets/toyui/items/parasol.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/parasol.webp"
+  ],
+  "what": "a parasol on a wooden table (rooms kit table_wood, parasol)"
+ },
+ "register": {
+  "file": "assets/toyui/items/register.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/register.webp"
+  ],
+  "what": "the cash register with its drawer out, notes and coins (front kit register)"
+ },
+ "roller": {
+  "file": "assets/toyui/items/roller.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/roller.webp"
+  ],
+  "what": "a paint roller (renovation)"
+ },
+ "scooter": {
+  "file": "assets/toyui/items/scooter.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/scooter.webp"
+  ],
+  "what": "the cherry scooter (garage kit motor_vespetta)"
+ },
+ "sign": {
+  "file": "assets/toyui/items/sign.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/sign.webp"
+  ],
+  "what": "the A-frame menu stand by the door (front kit menu_stand): walk-ins"
+ },
+ "sneaker": {
+  "file": "assets/toyui/items/sneaker.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/sneaker.webp"
+  ],
+  "what": "a chunky cherry toy shoe with speed strokes (waiter speed)"
+ },
+ "table": {
+  "file": "assets/toyui/items/table.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/table.webp"
+  ],
+  "what": "a dining table set (table_round, table_setting, two chair_diner_2 facing it): the dining hall's tables"
+ },
+ "terrace": {
+  "file": "assets/toyui/items/terrace.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/terrace.webp"
+  ],
+  "what": "a terrace table set: table_wood, two chair_bistro and the parasol"
+ },
+ "tray": {
+  "file": "assets/toyui/items/tray.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/tray.webp"
+  ],
+  "what": "a chrome serving tray with a burger and a soda (waiters)"
+ },
+ "truck": {
+  "file": "assets/toyui/items/truck.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [],
+  "what": "Victor's food truck (garage kit food_truck): an event icon"
+ },
+ "tub": {
+  "file": "assets/toyui/items/tub.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/tub.webp"
+  ],
+  "what": "a bus tub with a dirty plate and a mug (clearing tables)"
+ },
+ "uniform": {
+  "file": "assets/toyui/items/uniform.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/uniform.webp"
+  ],
+  "what": "the staff uniform: a chef's jacket under a mint apron on a hanger"
+ },
+ "van": {
+  "file": "assets/toyui/items/van.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [],
+  "what": "the tour van with its guests (garage kit tour_van): an event icon"
+ },
+ "whistle": {
+  "file": "assets/toyui/items/whistle.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "item",
+  "replaces": [
+   "assets/ui4/items/whistle.webp"
+  ],
+  "what": "a chrome whistle on a cherry lanyard (staff training)"
+ }
+}

@@ -1,0 +1,1669 @@
+{
+ "about": "Ferdi's toy interface (?look=toy): today's picture -> ours (tools/toyui/manifest.py)",
+ "swap": {
+  "assets/icons/ui-moon.png": "assets/toyui/icons/moon.webp",
+  "assets/icons/ui-moon.webp": "assets/toyui/icons/moon.webp",
+  "assets/story/dish-burger.webp": "assets/toyui/dishes/burger.webp",
+  "assets/story/dish-doner.webp": "assets/toyui/dishes/doner.webp",
+  "assets/story/dish-fish.webp": "assets/toyui/dishes/fish.webp",
+  "assets/story/dish-hotdog.webp": "assets/toyui/dishes/hotdog.webp",
+  "assets/story/dish-icecream.webp": "assets/toyui/dishes/icecream.webp",
+  "assets/story/dish-noodle.webp": "assets/toyui/dishes/noodle.webp",
+  "assets/story/dish-pizza.webp": "assets/toyui/dishes/pizza.webp",
+  "assets/story/dish-sushi.webp": "assets/toyui/dishes/sushi.webp",
+  "assets/story/ferdi.webp": "assets/toyui/faces/ferdi.webp",
+  "assets/ui4/calendar.webp": "assets/toyui/icons/calendar.webp",
+  "assets/ui4/cash.webp": "assets/toyui/icons/cash.webp",
+  "assets/ui4/chef.webp": "assets/toyui/icons/chef.webp",
+  "assets/ui4/cloche.webp": "assets/toyui/icons/cloche.webp",
+  "assets/ui4/coin.webp": "assets/toyui/icons/coin.webp",
+  "assets/ui4/daily.webp": "assets/toyui/icons/daily.webp",
+  "assets/ui4/faces/aiko.webp": "assets/toyui/faces/aiko.webp",
+  "assets/ui4/faces/baron.webp": "assets/toyui/faces/baron.webp",
+  "assets/ui4/faces/brick.webp": "assets/toyui/faces/brick.webp",
+  "assets/ui4/faces/bruno.webp": "assets/toyui/faces/bruno.webp",
+  "assets/ui4/faces/c1.webp": "assets/toyui/faces/c1.webp",
+  "assets/ui4/faces/c2.webp": "assets/toyui/faces/c2.webp",
+  "assets/ui4/faces/c3.webp": "assets/toyui/faces/c3.webp",
+  "assets/ui4/faces/c4.webp": "assets/toyui/faces/c4.webp",
+  "assets/ui4/faces/c5.webp": "assets/toyui/faces/c5.webp",
+  "assets/ui4/faces/c6.webp": "assets/toyui/faces/c6.webp",
+  "assets/ui4/faces/c7.webp": "assets/toyui/faces/c7.webp",
+  "assets/ui4/faces/c8.webp": "assets/toyui/faces/c8.webp",
+  "assets/ui4/faces/critic.webp": "assets/toyui/faces/critic.webp",
+  "assets/ui4/faces/dex.webp": "assets/toyui/faces/dex.webp",
+  "assets/ui4/faces/dolores.webp": "assets/toyui/faces/dolores.webp",
+  "assets/ui4/faces/greta.webp": "assets/toyui/faces/greta.webp",
+  "assets/ui4/faces/guide.webp": "assets/toyui/faces/guide.webp",
+  "assets/ui4/faces/inspector.webp": "assets/toyui/faces/inspector.webp",
+  "assets/ui4/faces/kyle.webp": "assets/toyui/faces/kyle.webp",
+  "assets/ui4/faces/lou.webp": "assets/toyui/faces/lou.webp",
+  "assets/ui4/faces/marco.webp": "assets/toyui/faces/marco.webp",
+  "assets/ui4/faces/okafor.webp": "assets/toyui/faces/okafor.webp",
+  "assets/ui4/faces/patel.webp": "assets/toyui/faces/patel.webp",
+  "assets/ui4/faces/pip.webp": "assets/toyui/faces/pip.webp",
+  "assets/ui4/faces/reporter.webp": "assets/toyui/faces/reporter.webp",
+  "assets/ui4/faces/rosa.webp": "assets/toyui/faces/rosa.webp",
+  "assets/ui4/faces/sharp.webp": "assets/toyui/faces/sharp.webp",
+  "assets/ui4/faces/sly.webp": "assets/toyui/faces/sly.webp",
+  "assets/ui4/faces/todd.webp": "assets/toyui/faces/todd.webp",
+  "assets/ui4/faces/victor.webp": "assets/toyui/faces/victor.webp",
+  "assets/ui4/faces/you.webp": "assets/toyui/faces/you.webp",
+  "assets/ui4/fix/hammer.webp": "assets/toyui/icons/hammer.webp",
+  "assets/ui4/gems.webp": "assets/toyui/icons/gems.webp",
+  "assets/ui4/gift.webp": "assets/toyui/icons/gift.webp",
+  "assets/ui4/hammer.webp": "assets/toyui/icons/hammer.webp",
+  "assets/ui4/items/app.webp": "assets/toyui/items/app.webp",
+  "assets/ui4/items/armchair.webp": "assets/toyui/items/armchair.webp",
+  "assets/ui4/items/bag.webp": "assets/toyui/items/bag.webp",
+  "assets/ui4/items/bench.webp": "assets/toyui/items/bench.webp",
+  "assets/ui4/items/cake.webp": "assets/toyui/items/cake.webp",
+  "assets/ui4/items/card.webp": "assets/toyui/items/card.webp",
+  "assets/ui4/items/coffee.webp": "assets/toyui/items/coffee.webp",
+  "assets/ui4/items/flowers.webp": "assets/toyui/items/flowers.webp",
+  "assets/ui4/items/flyers.webp": "assets/toyui/items/flyers.webp",
+  "assets/ui4/items/helmet.webp": "assets/toyui/items/helmet.webp",
+  "assets/ui4/items/ledger.webp": "assets/toyui/items/ledger.webp",
+  "assets/ui4/items/locker.webp": "assets/toyui/items/locker.webp",
+  "assets/ui4/items/pan.webp": "assets/toyui/items/pan.webp",
+  "assets/ui4/items/parasol.webp": "assets/toyui/items/parasol.webp",
+  "assets/ui4/items/register.webp": "assets/toyui/items/register.webp",
+  "assets/ui4/items/roller.webp": "assets/toyui/items/roller.webp",
+  "assets/ui4/items/scooter.webp": "assets/toyui/items/scooter.webp",
+  "assets/ui4/items/sign.webp": "assets/toyui/items/sign.webp",
+  "assets/ui4/items/sneaker.webp": "assets/toyui/items/sneaker.webp",
+  "assets/ui4/items/table.webp": "assets/toyui/items/table.webp",
+  "assets/ui4/items/terrace.webp": "assets/toyui/items/terrace.webp",
+  "assets/ui4/items/tray.webp": "assets/toyui/items/tray.webp",
+  "assets/ui4/items/tub.webp": "assets/toyui/items/tub.webp",
+  "assets/ui4/items/uniform.webp": "assets/toyui/items/uniform.webp",
+  "assets/ui4/items/whistle.webp": "assets/toyui/items/whistle.webp",
+  "assets/ui4/lock.webp": "assets/toyui/icons/lock.webp",
+  "assets/ui4/mail.webp": "assets/toyui/icons/mail.webp",
+  "assets/ui4/map.webp": "assets/toyui/icons/map.webp",
+  "assets/ui4/mood/m0.webp": "assets/toyui/icons/m0.webp",
+  "assets/ui4/mood/m1.webp": "assets/toyui/icons/m1.webp",
+  "assets/ui4/mood/m2.webp": "assets/toyui/icons/m2.webp",
+  "assets/ui4/mood/m3.webp": "assets/toyui/icons/m3.webp",
+  "assets/ui4/mood/m4.webp": "assets/toyui/icons/m4.webp",
+  "assets/ui4/quest.webp": "assets/toyui/icons/quest.webp",
+  "assets/ui4/star.webp": "assets/toyui/icons/star.webp",
+  "assets/ui4/stopwatch.webp": "assets/toyui/icons/stopwatch.webp",
+  "assets/ui4/sun.webp": "assets/toyui/icons/sun.webp",
+  "assets/ui4/thumbdown.webp": "assets/toyui/icons/thumbdown.webp",
+  "assets/ui4/thumbup.webp": "assets/toyui/icons/thumbup.webp",
+  "assets/ui4/trophy.webp": "assets/toyui/icons/trophy.webp",
+  "assets/ui4/up.webp": "assets/toyui/icons/up.webp"
+ },
+ "preload": [
+  "assets/toyui/skin/ava-round-cherry.webp",
+  "assets/toyui/skin/ava-round-cream.webp",
+  "assets/toyui/skin/ava-round-mint.webp",
+  "assets/toyui/skin/ava-round-mustard.webp",
+  "assets/toyui/skin/ava-sq-cherry.webp",
+  "assets/toyui/skin/ava-sq-cream.webp",
+  "assets/toyui/skin/ava-sq-mint.webp",
+  "assets/toyui/skin/ava-sq-mustard.webp",
+  "assets/toyui/skin/banner-cherry.webp",
+  "assets/toyui/skin/banner-chrome.webp",
+  "assets/toyui/skin/banner-cream.webp",
+  "assets/toyui/skin/banner-mint.webp",
+  "assets/toyui/skin/banner-mustard.webp",
+  "assets/toyui/skin/banner-wood.webp",
+  "assets/toyui/skin/btn-cherry-on.webp",
+  "assets/toyui/skin/btn-cherry.webp",
+  "assets/toyui/skin/btn-cream-on.webp",
+  "assets/toyui/skin/btn-cream.webp",
+  "assets/toyui/skin/btn-grey-on.webp",
+  "assets/toyui/skin/btn-grey.webp",
+  "assets/toyui/skin/btn-mint-on.webp",
+  "assets/toyui/skin/btn-mint.webp",
+  "assets/toyui/skin/btn-mustard-on.webp",
+  "assets/toyui/skin/btn-mustard.webp",
+  "assets/toyui/skin/bubble-cherry.webp",
+  "assets/toyui/skin/bubble-mint.webp",
+  "assets/toyui/skin/bubble.webp",
+  "assets/toyui/skin/close-on.webp",
+  "assets/toyui/skin/close.webp",
+  "assets/toyui/skin/disc-cherry.webp",
+  "assets/toyui/skin/disc-mint.webp",
+  "assets/toyui/skin/disc-mustard.webp",
+  "assets/toyui/skin/dot.webp",
+  "assets/toyui/skin/fill-cherry.webp",
+  "assets/toyui/skin/fill-chrome.webp",
+  "assets/toyui/skin/fill-mint.webp",
+  "assets/toyui/skin/fill-mustard.webp",
+  "assets/toyui/skin/fill-plum.webp",
+  "assets/toyui/skin/frame.webp",
+  "assets/toyui/skin/inset.webp",
+  "assets/toyui/skin/navbar.webp",
+  "assets/toyui/skin/panel.webp",
+  "assets/toyui/skin/pill-cherry.webp",
+  "assets/toyui/skin/pill-chrome.webp",
+  "assets/toyui/skin/pill-cream.webp",
+  "assets/toyui/skin/pill-ink.webp",
+  "assets/toyui/skin/pill-mint.webp",
+  "assets/toyui/skin/pill-mustard.webp",
+  "assets/toyui/skin/pill-plum.webp",
+  "assets/toyui/skin/plate.webp",
+  "assets/toyui/skin/row-cherry.webp",
+  "assets/toyui/skin/row-chrome.webp",
+  "assets/toyui/skin/row-mint.webp",
+  "assets/toyui/skin/row-mustard.webp",
+  "assets/toyui/skin/row.webp",
+  "assets/toyui/skin/rule.webp",
+  "assets/toyui/skin/screen.webp",
+  "assets/toyui/skin/tab-cherry.webp",
+  "assets/toyui/skin/tab-cream.webp",
+  "assets/toyui/skin/title.webp",
+  "assets/toyui/skin/toast-cherry.webp",
+  "assets/toyui/skin/toast-cream.webp",
+  "assets/toyui/skin/toast-mint.webp",
+  "assets/toyui/skin/toast-mustard.webp",
+  "assets/toyui/skin/track-ink.webp",
+  "assets/toyui/skin/track.webp",
+  "assets/toyui/skin/well.webp",
+  "assets/toyui/icons/sun.webp",
+  "assets/toyui/icons/chef.webp",
+  "assets/toyui/icons/cash.webp",
+  "assets/toyui/icons/gems.webp",
+  "assets/toyui/icons/coin.webp",
+  "assets/toyui/icons/trophy.webp",
+  "assets/toyui/icons/mail.webp",
+  "assets/toyui/icons/calendar.webp",
+  "assets/toyui/icons/lock.webp",
+  "assets/toyui/icons/map.webp",
+  "assets/toyui/icons/quest.webp",
+  "assets/toyui/icons/up.webp",
+  "assets/toyui/faces/you.webp",
+  "assets/toyui/faces/guide.webp",
+  "assets/toyui/faces/marco.webp"
+ ],
+ "made": {
+  "icons/calendar": {
+   "file": "assets/toyui/icons/calendar.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/calendar.webp"
+   ],
+   "what": "a cream desk calendar pad with a cherry binding, chrome rings and a gold star",
+   "bytes": 6812
+  },
+  "icons/cash": {
+   "file": "assets/toyui/icons/cash.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/cash.webp"
+   ],
+   "what": "a chunky stack of green banknotes with a gold band and a stamp",
+   "bytes": 7686
+  },
+  "icons/chef": {
+   "file": "assets/toyui/icons/chef.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/chef.webp"
+   ],
+   "what": "the owner's toque with the cherry band (the people kit's hat_toque), crowned with puffs",
+   "bytes": 7306
+  },
+  "icons/cloche": {
+   "file": "assets/toyui/icons/cloche.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/cloche.webp"
+   ],
+   "what": "a chrome dome with a round knob on a milk plate",
+   "bytes": 6494
+  },
+  "icons/coin": {
+   "file": "assets/toyui/icons/coin.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/coin.webp"
+   ],
+   "what": "a thick gold coin: a light rim, a deep amber field and a big light star raised high on it",
+   "bytes": 8796
+  },
+  "icons/daily": {
+   "file": "assets/toyui/icons/daily.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/daily.webp"
+   ],
+   "what": "the daily-gift calendar: a page of mint squares and a gold bow on top",
+   "bytes": 8696
+  },
+  "icons/gear": {
+   "file": "assets/toyui/icons/gear.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [],
+   "what": "the settings gear: chrome, eight rounded teeth, a mint hub",
+   "bytes": 8904
+  },
+  "icons/gems": {
+   "file": "assets/toyui/icons/gems.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/gems.webp"
+   ],
+   "what": "a tight pile of cut violet gems: a big brilliant on top, two smaller ones in front of it, a sparkle",
+   "bytes": 9356
+  },
+  "icons/gift": {
+   "file": "assets/toyui/icons/gift.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/gift.webp"
+   ],
+   "what": "a cherry gift box with a gold ribbon both ways and a big gold bow",
+   "bytes": 9038
+  },
+  "icons/hammer": {
+   "file": "assets/toyui/icons/hammer.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/hammer.webp"
+   ],
+   "what": "the builder's chunky hammer: wood handle, cherry grip, chrome head",
+   "bytes": 9582
+  },
+  "icons/lock": {
+   "file": "assets/toyui/icons/lock.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/lock.webp"
+   ],
+   "what": "a padlock: chunky chrome shackle, mustard body, ink keyhole",
+   "bytes": 7726
+  },
+  "icons/m0": {
+   "file": "assets/toyui/icons/m0.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/mood/m0.webp"
+   ],
+   "what": "mood face 0 of 0-4: a cherry glossy enamel disc, angry",
+   "bytes": 8924
+  },
+  "icons/m1": {
+   "file": "assets/toyui/icons/m1.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/mood/m1.webp"
+   ],
+   "what": "mood face 1 of 0-4: a tangerine glossy enamel disc, sad",
+   "bytes": 9038
+  },
+  "icons/m2": {
+   "file": "assets/toyui/icons/m2.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/mood/m2.webp"
+   ],
+   "what": "mood face 2 of 0-4: a ui_gold_lt glossy enamel disc, flat",
+   "bytes": 8226
+  },
+  "icons/m3": {
+   "file": "assets/toyui/icons/m3.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/mood/m3.webp"
+   ],
+   "what": "mood face 3 of 0-4: a ui_green_lt glossy enamel disc, smiling",
+   "bytes": 8388
+  },
+  "icons/m4": {
+   "file": "assets/toyui/icons/m4.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/mood/m4.webp"
+   ],
+   "what": "mood face 4 of 0-4: a ui_green glossy enamel disc, grinning",
+   "bytes": 8340
+  },
+  "icons/mail": {
+   "file": "assets/toyui/icons/mail.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/mail.webp"
+   ],
+   "what": "a pillowy milk envelope, its cream flap raised, with a cherry wax seal",
+   "bytes": 4526
+  },
+  "icons/map": {
+   "file": "assets/toyui/icons/map.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/map.webp"
+   ],
+   "what": "the city: a round toy diorama tile with a tiny diner, a tree and a cherry map pin",
+   "bytes": 9584
+  },
+  "icons/moon": {
+   "file": "assets/toyui/icons/moon.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/icons/ui-moon.webp",
+    "assets/icons/ui-moon.png"
+   ],
+   "what": "a chunky pale-gold crescent moon, asleep, with a little twinkling star",
+   "bytes": 10238
+  },
+  "icons/quest": {
+   "file": "assets/toyui/icons/quest.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/quest.webp"
+   ],
+   "what": "a chunky clipboard: wood board, chrome clip, milk paper with a green tick",
+   "bytes": 5226
+  },
+  "icons/star": {
+   "file": "assets/toyui/icons/star.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/star.webp"
+   ],
+   "what": "a pillowy rounded five-point gold star",
+   "bytes": 8160
+  },
+  "icons/stopwatch": {
+   "file": "assets/toyui/icons/stopwatch.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/stopwatch.webp"
+   ],
+   "what": "a stopwatch: cherry case, cream face, ink ticks and hand, chrome button",
+   "bytes": 10602
+  },
+  "icons/sun": {
+   "file": "assets/toyui/icons/sun.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/sun.webp"
+   ],
+   "what": "a warm gold sun with eight long rounded rays and a happy face",
+   "bytes": 10226
+  },
+  "icons/thumbdown": {
+   "file": "assets/toyui/icons/thumbdown.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/thumbdown.webp"
+   ],
+   "what": "a cherry vinyl mitten giving a thumbs down, out of a cherry sleeve with a cream cuff",
+   "bytes": 6528
+  },
+  "icons/thumbup": {
+   "file": "assets/toyui/icons/thumbup.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/thumbup.webp"
+   ],
+   "what": "a green vinyl mitten giving a thumbs up, out of a green sleeve with a cream cuff",
+   "bytes": 6796
+  },
+  "icons/trophy": {
+   "file": "assets/toyui/icons/trophy.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/trophy.webp"
+   ],
+   "what": "a gold cup with two chunky handles and a star on a two-step wood base",
+   "bytes": 9610
+  },
+  "icons/up": {
+   "file": "assets/toyui/icons/up.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "icon",
+   "replaces": [
+    "assets/ui4/up.webp"
+   ],
+   "what": "a chunky rounded green upgrade arrow pointing up, its thickness darker",
+   "bytes": 6324
+  },
+  "items/app": {
+   "file": "assets/toyui/items/app.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/app.webp"
+   ],
+   "what": "the delivery app's kiosk, its map with a burger and the pin (rooms kit app_stand)",
+   "bytes": 4834
+  },
+  "items/armchair": {
+   "file": "assets/toyui/items/armchair.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/armchair.webp"
+   ],
+   "what": "the plush cherry diner chair (chair_diner_4): comfort",
+   "bytes": 7684
+  },
+  "items/bag": {
+   "file": "assets/toyui/items/bag.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/bag.webp"
+   ],
+   "what": "the delivery bag (the food kit's bag)",
+   "bytes": 7362
+  },
+  "items/bench": {
+   "file": "assets/toyui/items/bench.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/bench.webp"
+   ],
+   "what": "the entrance's booth bench (front kit bench): waiting seats",
+   "bytes": 9192
+  },
+  "items/cake": {
+   "file": "assets/toyui/items/cake.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/cake.webp"
+   ],
+   "what": "the cake on its stand under the glass dome (front kit cake_case, cake, cake_dome)",
+   "bytes": 12068
+  },
+  "items/card": {
+   "file": "assets/toyui/items/card.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/card.webp"
+   ],
+   "what": "a mint card terminal with a card in it (paying speed)",
+   "bytes": 7704
+  },
+  "items/coffee": {
+   "file": "assets/toyui/items/coffee.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/coffee.webp"
+   ],
+   "what": "the coffee machine with a cup of coffee under its spout (rooms kit coffee_machine)",
+   "bytes": 7390
+  },
+  "items/flowers": {
+   "file": "assets/toyui/items/flowers.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/flowers.webp"
+   ],
+   "what": "a pot of pink flowers (front kit plant_flowers_pink, rose blossoms): decor",
+   "bytes": 7672
+  },
+  "items/flyers": {
+   "file": "assets/toyui/items/flyers.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/flyers.webp"
+   ],
+   "what": "a fanned stack of three flyers (ads)",
+   "bytes": 9304
+  },
+  "items/helmet": {
+   "file": "assets/toyui/items/helmet.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/helmet.webp"
+   ],
+   "what": "the courier's helmet (people kit hat_helmet, cherry and milk)",
+   "bytes": 8240
+  },
+  "items/ledger": {
+   "file": "assets/toyui/items/ledger.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/ledger.webp"
+   ],
+   "what": "a fat cherry ledger with mustard corners (all prices)",
+   "bytes": 8578
+  },
+  "items/locker": {
+   "file": "assets/toyui/items/locker.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/locker.webp"
+   ],
+   "what": "three staff lockers, one open (rooms kit locker)",
+   "bytes": 6330
+  },
+  "items/pan": {
+   "file": "assets/toyui/items/pan.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/pan.webp"
+   ],
+   "what": "an ink skillet with a wooden handle, a patty in it (cooks)",
+   "bytes": 7844
+  },
+  "items/parasol": {
+   "file": "assets/toyui/items/parasol.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/parasol.webp"
+   ],
+   "what": "a parasol on a wooden table (rooms kit table_wood, parasol)",
+   "bytes": 8902
+  },
+  "items/register": {
+   "file": "assets/toyui/items/register.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/register.webp"
+   ],
+   "what": "the cash register with its drawer out, notes and coins (front kit register)",
+   "bytes": 8016
+  },
+  "items/roller": {
+   "file": "assets/toyui/items/roller.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/roller.webp"
+   ],
+   "what": "a paint roller (renovation)",
+   "bytes": 9020
+  },
+  "items/scooter": {
+   "file": "assets/toyui/items/scooter.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/scooter.webp"
+   ],
+   "what": "the cherry scooter (garage kit motor_vespetta)",
+   "bytes": 10124
+  },
+  "items/sign": {
+   "file": "assets/toyui/items/sign.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/sign.webp"
+   ],
+   "what": "the A-frame menu stand by the door (front kit menu_stand): walk-ins",
+   "bytes": 7060
+  },
+  "items/sneaker": {
+   "file": "assets/toyui/items/sneaker.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/sneaker.webp"
+   ],
+   "what": "a chunky cherry toy shoe with speed strokes (waiter speed)",
+   "bytes": 7764
+  },
+  "items/table": {
+   "file": "assets/toyui/items/table.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/table.webp"
+   ],
+   "what": "a dining table set (table_round, table_setting, two chair_diner_2 facing it): the dining hall's tables",
+   "bytes": 9758
+  },
+  "items/terrace": {
+   "file": "assets/toyui/items/terrace.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/terrace.webp"
+   ],
+   "what": "a terrace table set: table_wood, two chair_bistro and the parasol",
+   "bytes": 8002
+  },
+  "items/tray": {
+   "file": "assets/toyui/items/tray.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/tray.webp"
+   ],
+   "what": "a chrome serving tray with a burger and a soda (waiters)",
+   "bytes": 8720
+  },
+  "items/truck": {
+   "file": "assets/toyui/items/truck.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [],
+   "what": "Victor's food truck (garage kit food_truck): an event icon",
+   "bytes": 10432
+  },
+  "items/tub": {
+   "file": "assets/toyui/items/tub.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/tub.webp"
+   ],
+   "what": "a bus tub with a dirty plate and a mug (clearing tables)",
+   "bytes": 8626
+  },
+  "items/uniform": {
+   "file": "assets/toyui/items/uniform.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/uniform.webp"
+   ],
+   "what": "the staff uniform: a chef's jacket under a mint apron on a hanger",
+   "bytes": 9290
+  },
+  "items/van": {
+   "file": "assets/toyui/items/van.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [],
+   "what": "the tour van with its guests (garage kit tour_van): an event icon",
+   "bytes": 10220
+  },
+  "items/whistle": {
+   "file": "assets/toyui/items/whistle.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "item",
+   "replaces": [
+    "assets/ui4/items/whistle.webp"
+   ],
+   "what": "a chrome whistle on a cherry lanyard (staff training)",
+   "bytes": 8986
+  },
+  "dishes/burger": {
+   "file": "assets/toyui/dishes/burger.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "dish",
+   "replaces": [
+    "assets/story/dish-burger.webp"
+   ],
+   "what": "the food kit's dish_burger",
+   "bytes": 9908
+  },
+  "dishes/doner": {
+   "file": "assets/toyui/dishes/doner.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "dish",
+   "replaces": [
+    "assets/story/dish-doner.webp"
+   ],
+   "what": "the food kit's dish_doner",
+   "bytes": 8856
+  },
+  "dishes/fish": {
+   "file": "assets/toyui/dishes/fish.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "dish",
+   "replaces": [
+    "assets/story/dish-fish.webp"
+   ],
+   "what": "the food kit's dish_fish",
+   "bytes": 10016
+  },
+  "dishes/hotdog": {
+   "file": "assets/toyui/dishes/hotdog.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "dish",
+   "replaces": [
+    "assets/story/dish-hotdog.webp"
+   ],
+   "what": "the food kit's dish_hotdog",
+   "bytes": 9450
+  },
+  "dishes/icecream": {
+   "file": "assets/toyui/dishes/icecream.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "dish",
+   "replaces": [
+    "assets/story/dish-icecream.webp"
+   ],
+   "what": "the food kit's dish_icecream",
+   "bytes": 9750
+  },
+  "dishes/noodle": {
+   "file": "assets/toyui/dishes/noodle.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "dish",
+   "replaces": [
+    "assets/story/dish-noodle.webp"
+   ],
+   "what": "the food kit's dish_noodle",
+   "bytes": 10924
+  },
+  "dishes/pizza": {
+   "file": "assets/toyui/dishes/pizza.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "dish",
+   "replaces": [
+    "assets/story/dish-pizza.webp"
+   ],
+   "what": "the food kit's dish_pizza",
+   "bytes": 10078
+  },
+  "dishes/sushi": {
+   "file": "assets/toyui/dishes/sushi.webp",
+   "size": [
+    192,
+    192
+   ],
+   "kind": "dish",
+   "replaces": [
+    "assets/story/dish-sushi.webp"
+   ],
+   "what": "the food kit's dish_sushi",
+   "bytes": 9990
+  },
+  "faces/aiko": {
+   "file": "assets/toyui/faces/aiko.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/aiko.webp"
+   ],
+   "what": "the scene figure mgr:kitchen",
+   "bytes": 8430
+  },
+  "faces/baron": {
+   "file": "assets/toyui/faces/baron.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/baron.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 9224
+  },
+  "faces/brick": {
+   "file": "assets/toyui/faces/brick.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/brick.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8970
+  },
+  "faces/bruno": {
+   "file": "assets/toyui/faces/bruno.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/bruno.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8580
+  },
+  "faces/c1": {
+   "file": "assets/toyui/faces/c1.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/c1.webp"
+   ],
+   "what": "the scene figure g:2",
+   "bytes": 7740
+  },
+  "faces/c2": {
+   "file": "assets/toyui/faces/c2.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/c2.webp"
+   ],
+   "what": "the scene figure g:10",
+   "bytes": 7780
+  },
+  "faces/c3": {
+   "file": "assets/toyui/faces/c3.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/c3.webp"
+   ],
+   "what": "the scene figure g:7",
+   "bytes": 7662
+  },
+  "faces/c4": {
+   "file": "assets/toyui/faces/c4.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/c4.webp"
+   ],
+   "what": "the scene figure g:3",
+   "bytes": 8418
+  },
+  "faces/c5": {
+   "file": "assets/toyui/faces/c5.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/c5.webp"
+   ],
+   "what": "the scene figure g:11",
+   "bytes": 7138
+  },
+  "faces/c6": {
+   "file": "assets/toyui/faces/c6.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/c6.webp"
+   ],
+   "what": "the scene figure g:20",
+   "bytes": 7752
+  },
+  "faces/c7": {
+   "file": "assets/toyui/faces/c7.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/c7.webp"
+   ],
+   "what": "the scene figure g:8",
+   "bytes": 7228
+  },
+  "faces/c8": {
+   "file": "assets/toyui/faces/c8.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/c8.webp"
+   ],
+   "what": "the scene figure g:12",
+   "bytes": 6608
+  },
+  "faces/critic": {
+   "file": "assets/toyui/faces/critic.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/critic.webp"
+   ],
+   "what": "the scene figure vip:critic",
+   "bytes": 9424
+  },
+  "faces/dex": {
+   "file": "assets/toyui/faces/dex.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/dex.webp"
+   ],
+   "what": "the scene figure mgr:bay",
+   "bytes": 9232
+  },
+  "faces/dolores": {
+   "file": "assets/toyui/faces/dolores.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/dolores.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 7432
+  },
+  "faces/ferdi": {
+   "file": "assets/toyui/faces/ferdi.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/story/ferdi.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8988
+  },
+  "faces/greta": {
+   "file": "assets/toyui/faces/greta.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/greta.webp"
+   ],
+   "what": "the scene figure mgr:staff",
+   "bytes": 8412
+  },
+  "faces/guide": {
+   "file": "assets/toyui/faces/guide.webp",
+   "size": [
+    384,
+    384
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/guide.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 19664
+  },
+  "faces/inspector": {
+   "file": "assets/toyui/faces/inspector.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/inspector.webp"
+   ],
+   "what": "the scene figure vip:inspector",
+   "bytes": 8924
+  },
+  "faces/kyle": {
+   "file": "assets/toyui/faces/kyle.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/kyle.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8684
+  },
+  "faces/lou": {
+   "file": "assets/toyui/faces/lou.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/lou.webp"
+   ],
+   "what": "the scene figure mgr:terrace",
+   "bytes": 8684
+  },
+  "faces/marco": {
+   "file": "assets/toyui/faces/marco.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/marco.webp"
+   ],
+   "what": "the scene figure mgr:dining",
+   "bytes": 8352
+  },
+  "faces/okafor": {
+   "file": "assets/toyui/faces/okafor.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/okafor.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8184
+  },
+  "faces/patel": {
+   "file": "assets/toyui/faces/patel.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/patel.webp"
+   ],
+   "what": "the scene figure mgr:cashier",
+   "bytes": 8502
+  },
+  "faces/pip": {
+   "file": "assets/toyui/faces/pip.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/pip.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8782
+  },
+  "faces/reporter": {
+   "file": "assets/toyui/faces/reporter.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/reporter.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 9000
+  },
+  "faces/rosa": {
+   "file": "assets/toyui/faces/rosa.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/rosa.webp"
+   ],
+   "what": "the scene figure mgr:entrance",
+   "bytes": 7634
+  },
+  "faces/sharp": {
+   "file": "assets/toyui/faces/sharp.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/sharp.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8728
+  },
+  "faces/sly": {
+   "file": "assets/toyui/faces/sly.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/sly.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 7982
+  },
+  "faces/todd": {
+   "file": "assets/toyui/faces/todd.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/todd.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8620
+  },
+  "faces/victor": {
+   "file": "assets/toyui/faces/victor.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/victor.webp"
+   ],
+   "what": "new figure from the people kit",
+   "bytes": 8586
+  },
+  "faces/you": {
+   "file": "assets/toyui/faces/you.webp",
+   "size": [
+    256,
+    256
+   ],
+   "kind": "face",
+   "replaces": [
+    "assets/ui4/faces/you.webp"
+   ],
+   "what": "the scene figure you",
+   "bytes": 8572
+  },
+  "skin/ava-round-cherry": {
+   "file": "assets/toyui/skin/ava-round-cherry.webp",
+   "bytes": 8158
+  },
+  "skin/ava-round-cream": {
+   "file": "assets/toyui/skin/ava-round-cream.webp",
+   "bytes": 7528
+  },
+  "skin/ava-round-mint": {
+   "file": "assets/toyui/skin/ava-round-mint.webp",
+   "bytes": 8070
+  },
+  "skin/ava-round-mustard": {
+   "file": "assets/toyui/skin/ava-round-mustard.webp",
+   "bytes": 8240
+  },
+  "skin/ava-sq-cherry": {
+   "file": "assets/toyui/skin/ava-sq-cherry.webp",
+   "bytes": 5144
+  },
+  "skin/ava-sq-cream": {
+   "file": "assets/toyui/skin/ava-sq-cream.webp",
+   "bytes": 4784
+  },
+  "skin/ava-sq-mint": {
+   "file": "assets/toyui/skin/ava-sq-mint.webp",
+   "bytes": 5094
+  },
+  "skin/ava-sq-mustard": {
+   "file": "assets/toyui/skin/ava-sq-mustard.webp",
+   "bytes": 5266
+  },
+  "skin/banner-cherry": {
+   "file": "assets/toyui/skin/banner-cherry.webp",
+   "bytes": 3104
+  },
+  "skin/banner-chrome": {
+   "file": "assets/toyui/skin/banner-chrome.webp",
+   "bytes": 3036
+  },
+  "skin/banner-cream": {
+   "file": "assets/toyui/skin/banner-cream.webp",
+   "bytes": 2764
+  },
+  "skin/banner-mint": {
+   "file": "assets/toyui/skin/banner-mint.webp",
+   "bytes": 2974
+  },
+  "skin/banner-mustard": {
+   "file": "assets/toyui/skin/banner-mustard.webp",
+   "bytes": 3122
+  },
+  "skin/banner-wood": {
+   "file": "assets/toyui/skin/banner-wood.webp",
+   "bytes": 3186
+  },
+  "skin/btn-cherry-on": {
+   "file": "assets/toyui/skin/btn-cherry-on.webp",
+   "bytes": 3434
+  },
+  "skin/btn-cherry": {
+   "file": "assets/toyui/skin/btn-cherry.webp",
+   "bytes": 3512
+  },
+  "skin/btn-cream-on": {
+   "file": "assets/toyui/skin/btn-cream-on.webp",
+   "bytes": 3298
+  },
+  "skin/btn-cream": {
+   "file": "assets/toyui/skin/btn-cream.webp",
+   "bytes": 3348
+  },
+  "skin/btn-grey-on": {
+   "file": "assets/toyui/skin/btn-grey-on.webp",
+   "bytes": 3246
+  },
+  "skin/btn-grey": {
+   "file": "assets/toyui/skin/btn-grey.webp",
+   "bytes": 3304
+  },
+  "skin/btn-mint-on": {
+   "file": "assets/toyui/skin/btn-mint-on.webp",
+   "bytes": 3302
+  },
+  "skin/btn-mint": {
+   "file": "assets/toyui/skin/btn-mint.webp",
+   "bytes": 3372
+  },
+  "skin/btn-mustard-on": {
+   "file": "assets/toyui/skin/btn-mustard-on.webp",
+   "bytes": 3698
+  },
+  "skin/btn-mustard": {
+   "file": "assets/toyui/skin/btn-mustard.webp",
+   "bytes": 3788
+  },
+  "skin/bubble-cherry": {
+   "file": "assets/toyui/skin/bubble-cherry.webp",
+   "bytes": 5712
+  },
+  "skin/bubble-mint": {
+   "file": "assets/toyui/skin/bubble-mint.webp",
+   "bytes": 5312
+  },
+  "skin/bubble": {
+   "file": "assets/toyui/skin/bubble.webp",
+   "bytes": 4968
+  },
+  "skin/close-on": {
+   "file": "assets/toyui/skin/close-on.webp",
+   "bytes": 5510
+  },
+  "skin/close": {
+   "file": "assets/toyui/skin/close.webp",
+   "bytes": 5588
+  },
+  "skin/disc-cherry": {
+   "file": "assets/toyui/skin/disc-cherry.webp",
+   "bytes": 7178
+  },
+  "skin/disc-mint": {
+   "file": "assets/toyui/skin/disc-mint.webp",
+   "bytes": 6898
+  },
+  "skin/disc-mustard": {
+   "file": "assets/toyui/skin/disc-mustard.webp",
+   "bytes": 6892
+  },
+  "skin/dot": {
+   "file": "assets/toyui/skin/dot.webp",
+   "bytes": 1680
+  },
+  "skin/fill-cherry": {
+   "file": "assets/toyui/skin/fill-cherry.webp",
+   "bytes": 638
+  },
+  "skin/fill-chrome": {
+   "file": "assets/toyui/skin/fill-chrome.webp",
+   "bytes": 508
+  },
+  "skin/fill-mint": {
+   "file": "assets/toyui/skin/fill-mint.webp",
+   "bytes": 596
+  },
+  "skin/fill-mustard": {
+   "file": "assets/toyui/skin/fill-mustard.webp",
+   "bytes": 656
+  },
+  "skin/fill-plum": {
+   "file": "assets/toyui/skin/fill-plum.webp",
+   "bytes": 556
+  },
+  "skin/frame": {
+   "file": "assets/toyui/skin/frame.webp",
+   "bytes": 6036
+  },
+  "skin/inset": {
+   "file": "assets/toyui/skin/inset.webp",
+   "bytes": 1390
+  },
+  "skin/navbar": {
+   "file": "assets/toyui/skin/navbar.webp",
+   "bytes": 426
+  },
+  "skin/panel": {
+   "file": "assets/toyui/skin/panel.webp",
+   "bytes": 9074
+  },
+  "skin/pill-cherry": {
+   "file": "assets/toyui/skin/pill-cherry.webp",
+   "bytes": 2272
+  },
+  "skin/pill-chrome": {
+   "file": "assets/toyui/skin/pill-chrome.webp",
+   "bytes": 2252
+  },
+  "skin/pill-cream": {
+   "file": "assets/toyui/skin/pill-cream.webp",
+   "bytes": 2264
+  },
+  "skin/pill-ink": {
+   "file": "assets/toyui/skin/pill-ink.webp",
+   "bytes": 1876
+  },
+  "skin/pill-mint": {
+   "file": "assets/toyui/skin/pill-mint.webp",
+   "bytes": 2176
+  },
+  "skin/pill-mustard": {
+   "file": "assets/toyui/skin/pill-mustard.webp",
+   "bytes": 2468
+  },
+  "skin/pill-plum": {
+   "file": "assets/toyui/skin/pill-plum.webp",
+   "bytes": 2066
+  },
+  "skin/plate": {
+   "file": "assets/toyui/skin/plate.webp",
+   "bytes": 3648
+  },
+  "skin/row-cherry": {
+   "file": "assets/toyui/skin/row-cherry.webp",
+   "bytes": 4026
+  },
+  "skin/row-chrome": {
+   "file": "assets/toyui/skin/row-chrome.webp",
+   "bytes": 3924
+  },
+  "skin/row-mint": {
+   "file": "assets/toyui/skin/row-mint.webp",
+   "bytes": 3780
+  },
+  "skin/row-mustard": {
+   "file": "assets/toyui/skin/row-mustard.webp",
+   "bytes": 3792
+  },
+  "skin/row": {
+   "file": "assets/toyui/skin/row.webp",
+   "bytes": 3018
+  },
+  "skin/rule": {
+   "file": "assets/toyui/skin/rule.webp",
+   "bytes": 244
+  },
+  "skin/screen": {
+   "file": "assets/toyui/skin/screen.webp",
+   "bytes": 4746
+  },
+  "skin/tab-cherry": {
+   "file": "assets/toyui/skin/tab-cherry.webp",
+   "bytes": 2674
+  },
+  "skin/tab-cream": {
+   "file": "assets/toyui/skin/tab-cream.webp",
+   "bytes": 1884
+  },
+  "skin/title": {
+   "file": "assets/toyui/skin/title.webp",
+   "bytes": 5278
+  },
+  "skin/toast-cherry": {
+   "file": "assets/toyui/skin/toast-cherry.webp",
+   "bytes": 5382
+  },
+  "skin/toast-cream": {
+   "file": "assets/toyui/skin/toast-cream.webp",
+   "bytes": 4852
+  },
+  "skin/toast-mint": {
+   "file": "assets/toyui/skin/toast-mint.webp",
+   "bytes": 5142
+  },
+  "skin/toast-mustard": {
+   "file": "assets/toyui/skin/toast-mustard.webp",
+   "bytes": 5286
+  },
+  "skin/track-ink": {
+   "file": "assets/toyui/skin/track-ink.webp",
+   "bytes": 590
+  },
+  "skin/track": {
+   "file": "assets/toyui/skin/track.webp",
+   "bytes": 832
+  },
+  "skin/well": {
+   "file": "assets/toyui/skin/well.webp",
+   "bytes": 1312
+  }
+ }
+}

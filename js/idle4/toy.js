@@ -11,6 +11,10 @@ export const TOY = new URLSearchParams(location.search).get('look') === 'toy';
 // them a lit cherry came out pure red, mint and wood pure hues, ink black and a lit cream pressed back to its base. The
 // palette's colours reach the screen as the light leaves them (the rig below is tuned for that).
 export const TOY_GRADE = { sat: 1.0, toe: false, curve: 0.0, knee: 0.9 };
+// the interface's pictures: a path of today's art → our own (assets/toyui/ui.json, read by toyui.js under the flag
+// before the interface is made); today's path where there is none, and always without the flag (PICS stays empty)
+export const PICS = {};
+export const pic = (p) => PICS[p] || p;
 
 // ---------------------------------------------------------------- shared uniforms (the clock sets them, toyTick)
 const C = () => new THREE.Color();

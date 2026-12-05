@@ -15,7 +15,7 @@ import { createMarkers } from '../hub.js';
 import { makeBike } from '../ride/vehicle.js';
 import * as S from './sim.js';
 import * as P from './plan.js';
-import { TOY, toyMat, toyMaterial, toyKit, toyify, toyShadow, toyBlob, toyRig, toyTick, toyLamps } from './toy.js';
+import { TOY, toyMat, toyMaterial, toyKit, toyify, toyShadow, toyBlob, toyRig, toyTick, toyLamps, pic } from './toy.js';
 let buildToyWalls = null; // (toywalls.js: loaded only under ?look=toy, with the kits)
 let people = null; // (people.js: our own people, loaded only under ?look=toy, with the kits)
 let garage = null; // (garage.js: our own vehicles and mailbox, loaded only under ?look=toy, with the kits)
@@ -32,7 +32,7 @@ const CHARS = ['female-a', 'male-b', 'female-c', 'male-d', 'female-e', 'male-f',
 const YOU_CHAR = 'male-c';
 const PLATED = { burger: ['burger', 0.24], hotdog: ['hot-dog', 0.3], doner: ['sandwich', 0.26], pizza: ['pizza', 0.34], noodle: ['bowl-broth', 0.26],
   fish: ['fish', 0.24], sushi: ['maki-salmon', 0.1], icecream: ['sundae', 0.2] };
-const ART = (n) => `assets/story/${n}.webp`;
+const ART = (n) => pic(`assets/story/${n}.webp`); // (pic: our own picture under ?look=toy, toy.js)
 
 // ---------------------------------------------------------------- the look of each room per level (0: in ruins)
 // floor: a pattern key; wall: [upper, lower, trim] on the room's side of its walls
@@ -1348,7 +1348,7 @@ export async function createWorld(game, markerEl) {
     const k = room === 'kitchen' ? 0.18 : 0.3;
     return [R.x0 + (R.x1 - R.x0) * k + 0.6, 2.2, R.z0 + (R.z1 - R.z0) * 0.22 + 0.4];
   }
-  const UP = '<img class="u4" src="assets/ui4/up.webp" alt="" draggable="false">';
+  const UP = `<img class="u4" src="${pic('assets/ui4/up.webp')}" alt="" draggable="false">`;
   // the little counters on a label: people seated / seats, waiting / bench seats, in line to pay
   function count(g, room) {
     if (room === 'bay') { const out = g.staff.filter((s) => s.role === 'courier' && s.anim === 'ride' && s.st === 'work').length; return S.nCouriers(g) ? `${g.online.length} order${g.online.length === 1 ? '' : 's'}${out ? ` · ${out} out` : ''}` : ''; }
@@ -1379,7 +1379,7 @@ export async function createWorld(game, markerEl) {
         const name = `<span class="rname">${R.name}</span>`;
         if (soon) m.el.innerHTML = `<span class="rl soon">${name}<small>Coming soon</small></span>`;
         else if (b) m.el.innerHTML = `<span class="rl busy"><span class="rbadge prog"><i class="ring"></i><b>${b.to}</b></span>${name}</span>`;
-        else if (ruin) m.el.innerHTML = `<span class="rl ruin">${name}<span class="rfix ${block === 'gate' ? 'locked' : block === 'fix' ? 'can byhand' : up ? 'can' : ''}">${block === 'gate' ? `Restaurant Lv ${R.gate}` : block === 'fix' ? '<img src="assets/ui4/fix/hammer.webp" alt="" draggable="false">Fix it up!' : `Repair ${S.money(S.upCost(g, room))}`}</span></span>`;
+        else if (ruin) m.el.innerHTML = `<span class="rl ruin">${name}<span class="rfix ${block === 'gate' ? 'locked' : block === 'fix' ? 'can byhand' : up ? 'can' : ''}">${block === 'gate' ? `Restaurant Lv ${R.gate}` : block === 'fix' ? `<img src="${pic('assets/ui4/fix/hammer.webp')}" alt="" draggable="false">Fix it up!` : `Repair ${S.money(S.upCost(g, room))}`}</span></span>`;
         else m.el.innerHTML = `<span class="rl"><span class="rbadge"><b>${lv}</b></span>${name}${cnt ? `<small class="cnt">${cnt}</small>` : ''}${reno ? `<i class="lvup">${UP}<b>Lv ${lv + 1}</b></i>` : up ? UP.replace('u4', 'u4 upa') : ''}</span>`;
       }
       if (b) m.el.style.setProperty('--p', Math.min(1, (g.t - b.t0) / Math.max(0.01, b.dur)).toFixed(3));
@@ -1681,7 +1681,7 @@ export async function createWorld(game, markerEl) {
     if (!b) return;
     if (!bmk) {
       const R = P.ROOMS[b.room];
-      bmk = markers.add({ x: (R.x0 + R.x1) / 2, y: 0.9, z: (R.z0 + R.z1) / 2 + 0.6, cls: 'mk bmk', html: `<span class="bchip"><i class="bham"><img class="u4" src="assets/ui4/hammer.webp" alt="" draggable="false"></i><b class="bt"></b></span><small class="bhelp">Tap to help!</small>`, onTap: () => game.hurry() });
+      bmk = markers.add({ x: (R.x0 + R.x1) / 2, y: 0.9, z: (R.z0 + R.z1) / 2 + 0.6, cls: 'mk bmk', html: `<span class="bchip"><i class="bham"><img class="u4" src="${pic('assets/ui4/hammer.webp')}" alt="" draggable="false"></i><b class="bt"></b></span><small class="bhelp">Tap to help!</small>`, onTap: () => game.hurry() });
       bmk.room = b.room;
     }
     const txt = clock(Math.max(0, Math.ceil(b.t0 + b.dur - g.t - 1e-6)));

@@ -1,0 +1,325 @@
+{
+ "calendar": {
+  "file": "assets/toyui/icons/calendar.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/calendar.webp"
+  ],
+  "what": "a cream desk calendar pad with a cherry binding, chrome rings and a gold star"
+ },
+ "cash": {
+  "file": "assets/toyui/icons/cash.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/cash.webp"
+  ],
+  "what": "a chunky stack of green banknotes with a gold band and a stamp"
+ },
+ "chef": {
+  "file": "assets/toyui/icons/chef.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/chef.webp"
+  ],
+  "what": "the owner's toque with the cherry band (the people kit's hat_toque), crowned with puffs"
+ },
+ "cloche": {
+  "file": "assets/toyui/icons/cloche.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/cloche.webp"
+  ],
+  "what": "a chrome dome with a round knob on a milk plate"
+ },
+ "coin": {
+  "file": "assets/toyui/icons/coin.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/coin.webp"
+  ],
+  "what": "a thick gold coin: a light rim, a deep amber field and a big light star raised high on it"
+ },
+ "daily": {
+  "file": "assets/toyui/icons/daily.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/daily.webp"
+  ],
+  "what": "the daily-gift calendar: a page of mint squares and a gold bow on top"
+ },
+ "gear": {
+  "file": "assets/toyui/icons/gear.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [],
+  "what": "the settings gear: chrome, eight rounded teeth, a mint hub"
+ },
+ "gems": {
+  "file": "assets/toyui/icons/gems.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/gems.webp"
+  ],
+  "what": "a tight pile of cut violet gems: a big brilliant on top, two smaller ones in front of it, a sparkle"
+ },
+ "gift": {
+  "file": "assets/toyui/icons/gift.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/gift.webp"
+  ],
+  "what": "a cherry gift box with a gold ribbon both ways and a big gold bow"
+ },
+ "hammer": {
+  "file": "assets/toyui/icons/hammer.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/hammer.webp"
+  ],
+  "what": "the builder's chunky hammer: wood handle, cherry grip, chrome head"
+ },
+ "lock": {
+  "file": "assets/toyui/icons/lock.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/lock.webp"
+  ],
+  "what": "a padlock: chunky chrome shackle, mustard body, ink keyhole"
+ },
+ "m0": {
+  "file": "assets/toyui/icons/m0.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/mood/m0.webp"
+  ],
+  "what": "mood face 0 of 0-4: a cherry glossy enamel disc, angry"
+ },
+ "m1": {
+  "file": "assets/toyui/icons/m1.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/mood/m1.webp"
+  ],
+  "what": "mood face 1 of 0-4: a tangerine glossy enamel disc, sad"
+ },
+ "m2": {
+  "file": "assets/toyui/icons/m2.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/mood/m2.webp"
+  ],
+  "what": "mood face 2 of 0-4: a ui_gold_lt glossy enamel disc, flat"
+ },
+ "m3": {
+  "file": "assets/toyui/icons/m3.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/mood/m3.webp"
+  ],
+  "what": "mood face 3 of 0-4: a ui_green_lt glossy enamel disc, smiling"
+ },
+ "m4": {
+  "file": "assets/toyui/icons/m4.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/mood/m4.webp"
+  ],
+  "what": "mood face 4 of 0-4: a ui_green glossy enamel disc, grinning"
+ },
+ "mail": {
+  "file": "assets/toyui/icons/mail.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/mail.webp"
+  ],
+  "what": "a pillowy milk envelope, its cream flap raised, with a cherry wax seal"
+ },
+ "map": {
+  "file": "assets/toyui/icons/map.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/map.webp"
+  ],
+  "what": "the city: a round toy diorama tile with a tiny diner, a tree and a cherry map pin"
+ },
+ "moon": {
+  "file": "assets/toyui/icons/moon.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/icons/ui-moon.webp",
+   "assets/icons/ui-moon.png"
+  ],
+  "what": "a chunky pale-gold crescent moon, asleep, with a little twinkling star"
+ },
+ "quest": {
+  "file": "assets/toyui/icons/quest.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/quest.webp"
+  ],
+  "what": "a chunky clipboard: wood board, chrome clip, milk paper with a green tick"
+ },
+ "star": {
+  "file": "assets/toyui/icons/star.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/star.webp"
+  ],
+  "what": "a pillowy rounded five-point gold star"
+ },
+ "stopwatch": {
+  "file": "assets/toyui/icons/stopwatch.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/stopwatch.webp"
+  ],
+  "what": "a stopwatch: cherry case, cream face, ink ticks and hand, chrome button"
+ },
+ "sun": {
+  "file": "assets/toyui/icons/sun.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/sun.webp"
+  ],
+  "what": "a warm gold sun with eight long rounded rays and a happy face"
+ },
+ "thumbdown": {
+  "file": "assets/toyui/icons/thumbdown.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/thumbdown.webp"
+  ],
+  "what": "a cherry vinyl mitten giving a thumbs down, out of a cherry sleeve with a cream cuff"
+ },
+ "thumbup": {
+  "file": "assets/toyui/icons/thumbup.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/thumbup.webp"
+  ],
+  "what": "a green vinyl mitten giving a thumbs up, out of a green sleeve with a cream cuff"
+ },
+ "trophy": {
+  "file": "assets/toyui/icons/trophy.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/trophy.webp"
+  ],
+  "what": "a gold cup with two chunky handles and a star on a two-step wood base"
+ },
+ "up": {
+  "file": "assets/toyui/icons/up.webp",
+  "size": [
+   192,
+   192
+  ],
+  "kind": "icon",
+  "replaces": [
+   "assets/ui4/up.webp"
+  ],
+  "what": "a chunky rounded green upgrade arrow pointing up, its thickness darker"
+ }
+}

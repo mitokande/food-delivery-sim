@@ -228,6 +228,7 @@ const game = {
     location.reload();
   },
 };
+if (TOY) await (await import('./toyui.js')).toyUI(); // (the toy look's interface: its skin and pictures, before it is made)
 const ui = createUI(game);
 game.ui = ui;
 bootMsg.textContent = 'Sweeping the floor…';
