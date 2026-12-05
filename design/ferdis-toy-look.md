@@ -1023,7 +1023,7 @@ The pictures (one recipe per kind; the look in `tools/blender/toyui_look.py`, th
   Victor (slicked ink hair, a moustache, a plum suit, a lime tie) and Gristle Burger's people in Victor's two colours
   (Dolores, Chef Baron in an ink toque, Mrs. Sharp, and Todd, Pip, Brick, Kyle and Sly in plum caps with a lime brim and
   plum tees), Bruno the grocer, Mrs. Okafor, the Gazette's reporter.
-- Icons (`tools/blender/toyui_icons.py`, 27 pictures, 216 KB): modelled from primitives (with
+- Icons (`tools/blender/toyui_icons.py`, 27 pictures, 214 KB): modelled from primitives (with
   tools/blender/icons.py's helpers), each piece turned into a kit model before the render (`bake()`: its colour into
   `COLOR_0`, the occlusion baked across the whole icon into its alpha, the surface into uv.x, the kits' material): so a
   coin's star, a ribbon on a box, a face's eyes go soft lilac in their creases as the scene's do. Flat things (the coin,
@@ -1032,7 +1032,9 @@ The pictures (one recipe per kind; the look in `tools/blender/toyui_look.py`, th
   `sun` (a gold body with a happy open face) and `moon` (gold, sleepy, a white twinkle; also for
   `assets/icons/ui-moon`), `chef` (the people kit's toque in the owner's milk and cherry, stretched 1.3 times in height
   and crowned with six cloth puffs: the bare part read as a cushion), `cash` (green notes, a stamp, a gold band), `coin`
-  (gold, a raised star), `gems` (faceted brilliant cuts in the jewel violet, a white sparkle), `trophy` and `star`
+  (gold, a raised star), `gems` (one brilliant-cut stone nearly side on: a thin table, a wide crown, a deep pointed
+  pavilion, the classic diamond's one compact silhouette, its facets painted in three tones of the jewel violet by the
+  key, a white sparkle: a cluster of stones read as a bow or an X at 26 to 32 px), `trophy` and `star`
   (gold), `calendar`, `daily` (a gold bow), `mail`, `gear` (new: the settings button), `gift` (cherry, a wide gold
   ribbon), `quest` (a green tick on a wood board), `lock`, `hammer`, `stopwatch` (a cherry case), `thumbup` (a green
   mitten, a white cuff) and `thumbdown` (cherry), `cloche`, `map` (the city: a round diorama tile with a little diner, a
@@ -1061,9 +1063,9 @@ The pictures (one recipe per kind; the look in `tools/blender/toyui_look.py`, th
   swap besides the groups': the hammer on a ruin's label over the scene (`fix/hammer`, the mini games' folder, but on
   the main view) is our general hammer.
 
-Cost: 161 pictures, 1033 KB in all (the skin 67 and 244 KB, the portraits 32 and 271 KB, the icons 27 and 216 KB, the
+Cost: 161 pictures, 1031 KB in all (the skin 67 and 244 KB, the portraits 32 and 271 KB, the icons 27 and 214 KB, the
 items 27 and 224 KB, the dishes 8 and 77 KB), the two style sheets 67 KB, the manifest 38 KB, toyui.js 2 KB. What the
-main view fetches by the time it is up (the phone, the standard state): with the flag 85 of our pictures (438 KB: every
+main view fetches by the time it is up (the phone, the standard state): with the flag 85 of our pictures (436 KB: every
 skin part, decoded before the boot screen goes, and the first screen's pictures) and 110 KB of style sheets, manifest
 and script, and none of today's interface pictures; without it, 17 of today's (279 KB). So the toy interface adds about
 270 KB to the first screen; a window's pictures come when it opens, as today's did.

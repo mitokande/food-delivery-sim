@@ -597,11 +597,11 @@ def _():
     stand([rim, face, star], -6, 40)
 
 # ---------------------------------------------------------------------------------------------- 6 gems
-def gem(name, material, scale=1.0, n=8):
+def gem(name, material, scale=1.0, n=8, pav=0.42):
     """a cut gem, a chunky brilliant: a table, a crown of triangular facets (table, star ring, girdle: each ring turned
-    half a facet from the next), a girdle band, a pavilion of triangular facets down to a small culet. The facets are
-    flat and crisp (each catches the light its own way: the sparkle); no baked occlusion on them, it would smear the
-    facets into each other."""
+    half a facet from the next), a girdle band, a pavilion of triangular facets down to a small culet `pav` below. The
+    facets are flat and crisp (each catches the light its own way: the sparkle); no baked occlusion on them, it would
+    smear the facets into each other."""
     s = scale
     bm = bmesh.new()
     def ring(r, z, half):
@@ -614,7 +614,7 @@ def gem(name, material, scale=1.0, n=8):
             bm.faces.new((A[i], A[j], B[i]))
             bm.faces.new((B[i], A[j], B[j]))
     T, Sr, G1, G0 = ring(0.27, 0.27, False), ring(0.43, 0.17, True), ring(0.5, 0.08, False), ring(0.5, 0.01, False)
-    P, C = ring(0.25, -0.24, True), ring(0.06, -0.42, False)
+    P, C = ring(0.25, -0.24 * pav / 0.42, True), ring(0.06, -pav, False)
     bm.faces.new(T)
     strip(T, Sr)
     strip(G1, Sr)
@@ -636,28 +636,52 @@ def gem(name, material, scale=1.0, n=8):
     return o
 
 
-def place_m(o, loc, spin=0.0, tilt=0.0, turn=0.0, roll=0.0):
-    """spin about the object's own axis, tilt its top towards the front, roll it sideways, turn it about z."""
-    R = (Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(roll), 4, 'Y') @
-         Matrix.Rotation(math.radians(tilt), 4, 'X') @ Matrix.Rotation(math.radians(spin), 4, 'Z'))
-    o.matrix_world = Matrix.Translation(V(loc)) @ R
+def facet_tones(o, cols):
+    """paint a gem's flat facets in three tones by how they face the key light (the icon rig's key, from the screen's
+    upper left): the facets turned to it light, the side ones the gem's colour, those turned away deep. A painted
+    gem's facets read at 26 px because of exactly this; left to the glass's reflections they blur into one violet."""
+    r, u = cam_axes()
+    b = r.cross(u)
+    key = (r * -0.62 + u * 0.62 + b * 0.48).normalized()
+    me = o.data
+    me.materials.clear()
+    for c in cols:
+        me.materials.append(M(c, GLOSS))
+    R = o.matrix_world.to_3x3()
+    top = (R @ V((0, 0, 1))).normalized()
+    for p in me.polygons:
+        n = (R @ p.normal).normalized()
+        d = n.dot(key)
+        if n.dot(top) > 0.98:     # (the table: the brightest face)
+            p.material_index = 0
+        else:
+            p.material_index = 0 if d > 0.5 else 1 if d > 0.05 else 2
+
+
+def gem_at(o, loc, back=0.0, spin=0.0):
+    """stand a gem at loc, spun about its axis, its top tipped away from the camera by `back` degrees (about the
+    camera's right axis)"""
+    r, _u = cam_axes()
+    o.matrix_world = (Matrix.Translation(V(loc)) @ Matrix.Rotation(math.radians(-back), 4, r) @
+                      Matrix.Rotation(math.radians(spin), 4, 'Z'))
     return o
 
 
-@icon('gems', ['assets/ui4/gems.webp'], 'a tight pile of cut violet gems: a big brilliant on top, two smaller ones '
-      'in front of it, a sparkle')
+@icon('gems', ['assets/ui4/gems.webp'], 'one big brilliant-cut violet gem nearly side on (a thin table, a wide crown, '
+      'a deep pointed pavilion: the classic diamond), its facets in three tones, a white sparkle')
 def _():
-    # side on (their tops leaning away from the 24-degree camera): the crown, the girdle and the pavilion's V, the shape
-    # every gem icon has; the facets facing up and to the key light shine, those facing down go deep violet. A tight
-    # pile, touching, as today's: the big one up behind, its point hidden by the two small ones in front (a big gem's V
-    # below two gems peeking over its shoulders reads as a heart), not the same size or tilt
+    # One stone, nearly side on (its top tipped back so the 24-degree camera sees it from about 8 degrees above): the
+    # table a thin band on top, the crown a wide trapezoid, the pavilion a deep V (deeper than a real brilliant's: an
+    # icon's diamond), a facet's edge to the camera. One compact shield of a silhouette that reads as "gem" at 26 px
+    # on the cream plate, on the mustard and mint buttons and greyed on a disabled one; a cluster (the first passes)
+    # read as a bow or an X there, and small stones at its foot as feet. The facets painted in three tones by the key
+    # (facet_tones: the crown's lit facets near white, the pavilion's far side deep), the sparkle on its shoulder.
     right, back = cam_flat()
     at = lambda dx, dy, z: tuple(right * dx + back * dy + V((0, 0, z)))
-    place_m(gem('big', M('ui_gem', GLASS), 1.0), at(0.0, 0.16, 0.62), spin=0, tilt=-26, turn=30)
-    place_m(gem('left', M('ui_gem_lt', GLASS), 0.62), at(-0.27, -0.34, 0.36), spin=10, tilt=-18, roll=-14, turn=30)
-    place_m(gem('right', M('ui_gem_lt', GLASS), 0.55), at(0.31, -0.4, 0.31), spin=-8, tilt=-14, roll=16, turn=30)
-    sp = pillow('sparkle', star_shape(0.17, 0.045, 0.02, n=4), 0.04, 0.04, M('milk', TL.GLOW), m=2.2)
-    stand([sp], loc=at(-0.36, -0.2, 0.98))
+    big = gem_at(gem('big', M('ui_gem', GLOSS), 1.0, pav=0.6), at(0.0, 0.0, 0.6), back=16, spin=22.5 + 30)
+    facet_tones(big, ['ui_gem_lt', 'ui_gem', 'ui_gem_dk'])
+    sp = pillow('sparkle', star_shape(0.2, 0.05, 0.02, n=4), 0.04, 0.04, M('milk', TL.GLOW), m=2.2)
+    stand([sp], loc=at(-0.3, -0.12, 0.98))
 
 # ---------------------------------------------------------------------------------------------- 7 the trophy
 @icon('trophy', ['assets/ui4/trophy.webp'], 'a gold cup with two chunky handles and a star on a two-step wood base')
