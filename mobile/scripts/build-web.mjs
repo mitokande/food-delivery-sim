@@ -20,12 +20,14 @@ const NM = path.join(MOBILE, 'node_modules');
 const PAGES = {
   'idle3.html': ['js/idle3/lab.js', 'js/idle3/lab-worker.js', 'js/idle3/labbar.js', 'js/idle3/bot.js', 'css/idle3-lab.css',
     'js/idle4', 'css/idle4.css', 'assets/ui4', 'assets/story/rival.webp', 'assets/models/CREDITS-furniture.md',
-    'assets/models/kit-restaurant-bits.glb', 'assets/models/kit-furniture-bits.glb', 'assets/models/kit-furniture.glb'],
+    'assets/models/kit-restaurant-bits.glb', 'assets/models/kit-furniture-bits.glb', 'assets/models/kit-furniture.glb',
+    'css/idle4-toy.css', 'css/idle4-toy-skin.css', 'assets/toylook', 'assets/toyui'],
   'idle4.html': ['js/idle3', 'css/idle3.css', 'css/idle3-lab.css', 'js/idle4/bot.js'],
 };
 const PAGE = process.env.APP_PAGE || 'idle3.html';
 if (!PAGES[PAGE]) { console.error(`build-web: APP_PAGE must be one of ${Object.keys(PAGES).join(', ')}`); process.exit(1); }
-const GAME = ['css', 'js', 'assets/audio', 'assets/icons', 'assets/models', 'assets/story', 'assets/ui4'];
+// (assets/toylook, assets/toyui: Ferdi's toy look, its baked surfaces and its interface's pictures)
+const GAME = ['css', 'js', 'assets/audio', 'assets/icons', 'assets/models', 'assets/story', 'assets/ui4', 'assets/toylook', 'assets/toyui'];
 // the site's other games (the courier game's page, the earlier idle prototypes): not in the apps. The courier game's
 // modules stay, both idle games are built on them (the city, the sky, the audio, the bikes)
 // (the balance labs and playtest bars are tools for the web)
