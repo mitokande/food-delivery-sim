@@ -1,12 +1,13 @@
-// Ferdi's "toy diner" look (idle4.html?look=toy): the art direction being tried next to today's look
-// (design/ferdis-toy-look.md). Everything it changes sits behind TOY: without the parameter the game is untouched.
+// Ferdi's "toy diner" look (design/ferdis-toy-look.md): the game's look. Everything it changes sits behind TOY, which
+// is on unless the address says ?look=old: that still gives the look before it, untouched, and loads none of this.
+// (Comments that say "under ?look=toy" date from when the parameter turned it on; they mean "under TOY".)
 // Here: the one light rig (a warm key from the screen's upper left, lilac shade, a weak cool fill, the night's lamps)
 // and the one material every lit surface goes through (a Lambert material with its light loop replaced: a soft
 // two-step ramp, lilac shadows and occlusion, a lighter shade on light colours, rim sheen, gloss, painted chrome, glass,
 // lamp glass, foliage, cloth, a light warm vignette).
 import * as THREE from 'three';
 
-export const TOY = new URLSearchParams(location.search).get('look') === 'toy';
+export const TOY = new URLSearchParams(location.search).get('look') !== 'old';
 // the game's grade (look.js) without its saturation boost, toe and S-curve, and with the shoulder starting late: with
 // them a lit cherry came out pure red, mint and wood pure hues, ink black and a lit cream pressed back to its base. The
 // palette's colours reach the screen as the light leaves them (the rig below is tuned for that).

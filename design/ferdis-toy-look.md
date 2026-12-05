@@ -1,5 +1,8 @@
 # Ferdi's: the "toy diner" look
 
+> **Since 2026-12-05 the toy look is the game's look.** `TOY` (js/idle4/toy.js) is on unless the address says `?look=old`, which still gives the look before it, untouched and without loading any toy file. Where this document says "under `?look=toy`" or "behind the flag", read "under `TOY`"; the check that used to compare the plain address with main now compares `?look=old` with it.
+
+
 The art direction for Ferdi's (`idle4.html`), tried next to today's look behind `?look=toy`.
 Status (2026-12-04): the light, the material, the walls, every floor, the furniture of every room inside the building
 (the dining hall, the kitchen, the entrance, the cashier, the office, the staff room, the terrace and the courier bay),
